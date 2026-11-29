@@ -1,4 +1,4 @@
-package br.com.cinescope.api.utilitario;
+package br.com.cinescope.api.util;
 
 import java.text.Normalizer;
 import java.util.Locale;
@@ -11,15 +11,15 @@ public final class StringUtils {
     private StringUtils() {
     }
 
-    public static String normalizarTexto(String texto) {
-        if (texto == null) {
+    public static String normalizeText(String text) {
+        if (text == null) {
             return "";
         }
-        String semAcentos = COMBINING_MARKS.matcher(
-                Normalizer.normalize(texto.trim(), Normalizer.Form.NFD)
+        String withoutAccents = COMBINING_MARKS.matcher(
+                Normalizer.normalize(text.trim(), Normalizer.Form.NFD)
         ).replaceAll("");
 
-        return semAcentos
+        return withoutAccents
                 .toUpperCase(Locale.ROOT)
                 .replaceAll("[\\s-]+", "_");
     }

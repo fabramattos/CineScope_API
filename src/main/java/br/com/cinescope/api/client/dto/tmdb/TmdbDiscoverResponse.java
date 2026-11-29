@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 
 /**
- * Response DTO isolado para respostas paginadas do endpoint /3/discover/* do TMDB.
+ * Isolated response DTO for paginated /3/discover/* responses from TMDB API.
  */
 @Getter
 @Builder

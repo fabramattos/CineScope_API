@@ -17,11 +17,11 @@ public class ApiHealthIndicator implements HealthIndicator {
 
     @Override
     public Health health() {
-        String versao = buildProperties != null ? buildProperties.getVersion() : "dev";
+        String version = buildProperties != null ? buildProperties.getVersion() : "dev";
         return Health.up()
-                .withDetail("disponivel", true)
-                .withDetail("versao", versao)
-                .withDetail("descricao", "API CineScope operacional")
+                .withDetail("available", true)
+                .withDetail("version", version)
+                .withDetail("description", "CineScope API is operational")
                 .build();
     }
 }

@@ -8,17 +8,17 @@ public class CineScopeException extends RuntimeException {
     private final ErrorCode errorCode;
 
     public CineScopeException(ErrorCode errorCode) {
-        super(errorCode.getMensagemPadrao());
+        super(errorCode.getDefaultMessage());
         this.errorCode = errorCode;
     }
 
-    public CineScopeException(ErrorCode errorCode, String mensagemDetalhada) {
-        super(mensagemDetalhada);
+    public CineScopeException(ErrorCode errorCode, String detailedMessage) {
+        super(detailedMessage);
         this.errorCode = errorCode;
     }
 
-    public CineScopeException(ErrorCode errorCode, String mensagemDetalhada, Throwable cause) {
-        super(mensagemDetalhada, cause);
+    public CineScopeException(ErrorCode errorCode, String detailedMessage, Throwable cause) {
+        super(detailedMessage, cause);
         this.errorCode = errorCode;
     }
 }

@@ -4,8 +4,8 @@ import lombok.Builder;
 import lombok.Getter;
 
 /**
- * Request DTO isolado para chamadas de descoberta (/3/discover/*) na API externa do TMDB via OpenFeign (@SpringQueryMap).
- * Nomes dos atributos seguem exatamente os query params esperados pela API do TMDB.
+ * Isolated request DTO for TMDB /3/discover/* endpoints via OpenFeign (@SpringQueryMap).
+ * Field names match the exact query parameters expected by TMDB API.
  */
 @Getter
 @Builder

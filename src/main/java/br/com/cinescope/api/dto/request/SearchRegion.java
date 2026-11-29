@@ -5,9 +5,9 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-public enum RequestRegiao {
+public enum SearchRegion {
     BR("BR"),
     US("US");
 
-    private final String valor;
+    private final String value;
 }

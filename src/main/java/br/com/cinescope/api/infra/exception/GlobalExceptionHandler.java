@@ -14,43 +14,43 @@ import java.time.OffsetDateTime;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(CineScopeException.class)
-    public ResponseEntity<ApiErrorMessageResponse> tratarCineScopeException(CineScopeException ex) {
+    public ResponseEntity<ApiErrorMessageResponse> handleCineScopeException(CineScopeException ex) {
         ErrorCode code = ex.getErrorCode();
-        log.warn("Erro de negócio/integração [{}]: {}", code.getCodigo(), ex.getMessage());
+        log.warn("Business/integration error [{}]: {}", code.getCode(), ex.getMessage());
 
         return ResponseEntity
                 .status(code.getHttpStatus())
                 .body(ApiErrorMessageResponse.builder()
-                        .codigoErro(code.getCodigo())
-                        .erroApi(ex.getMessage())
+                        .errorCode(code.getCode())
+                        .errorMessage(ex.getMessage())
                         .timestamp(OffsetDateTime.now())
                         .build());
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
-    public ResponseEntity<ApiErrorMessageResponse> tratarParametrosAusentes(MissingServletRequestParameterException ex) {
-        ErrorCode code = ErrorCode.PARAMETRO_OBRIGATORIO_AUSENTE;
-        String mensagem = "Parâmetro obrigatório '%s' não informado!".formatted(ex.getParameterName());
+    public ResponseEntity<ApiErrorMessageResponse> handleMissingParams(MissingServletRequestParameterException ex) {
+        ErrorCode code = ErrorCode.MISSING_REQUIRED_PARAMETER;
+        String message = "Required parameter '%s' was not provided!".formatted(ex.getParameterName());
 
         return ResponseEntity
                 .status(code.getHttpStatus())
                 .body(ApiErrorMessageResponse.builder()
-                        .codigoErro(code.getCodigo())
-                        .erroApi(mensagem)
+                        .errorCode(code.getCode())
+                        .errorMessage(message)
                         .timestamp(OffsetDateTime.now())
                         .build());
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiErrorMessageResponse> tratarErroGenerico(Exception ex) {
-        ErrorCode code = ErrorCode.ERRO_INTERNO_SERVIDOR;
-        log.error("Exceção não tratada na API CineScope [{}]", code.getCodigo(), ex);
+    public ResponseEntity<ApiErrorMessageResponse> handleGenericException(Exception ex) {
+        ErrorCode code = ErrorCode.INTERNAL_SERVER_ERROR;
+        log.error("Unhandled exception in CineScope API [{}]", code.getCode(), ex);
 
         return ResponseEntity
                 .status(code.getHttpStatus())
                 .body(ApiErrorMessageResponse.builder()
-                        .codigoErro(code.getCodigo())
-                        .erroApi(code.getMensagemPadrao())
+                        .errorCode(code.getCode())
+                        .errorMessage(code.getDefaultMessage())
                         .timestamp(OffsetDateTime.now())
                         .build());
     }

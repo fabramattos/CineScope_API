@@ -1,7 +1,7 @@
 package br.com.cinescope.api.client.config;
 
 import br.com.cinescope.api.infra.exception.ErrorCode;
-import br.com.cinescope.api.infra.exception.FalhaComunicacaoExternaException;
+import br.com.cinescope.api.infra.exception.ExternalCommunicationException;
 import feign.Response;
 import feign.RetryableException;
 import feign.codec.ErrorDecoder;
@@ -15,16 +15,16 @@ public class TmdbErrorDecoder implements ErrorDecoder {
         int status = response.status();
 
         if (status == 401 || status == 403) {
-            return new FalhaComunicacaoExternaException(
-                    ErrorCode.ERRO_AUTENTICACAO_API_EXTERNA,
-                    "Falha de autenticação na API do TMDB (HTTP %d). Verifique a variável TMDB_API_READ_TOKEN.".formatted(status)
+            return new ExternalCommunicationException(
+                    ErrorCode.EXTERNAL_API_AUTH_ERROR,
+                    "TMDB API authentication failed (HTTP %d). Check TMDB_API_READ_TOKEN environment variable.".formatted(status)
             );
         }
 
         if (status == 429) {
             return new RetryableException(
                     status,
-                    "Limite de requisições da API TMDB excedido (HTTP 429).",
+                    "TMDB API rate limit exceeded (HTTP 429).",
                     response.request().httpMethod(),
                     1000L,
                     response.request()
@@ -34,7 +34,7 @@ public class TmdbErrorDecoder implements ErrorDecoder {
         if (status >= 500) {
             return new RetryableException(
                     status,
-                    "Erro temporário no servidor TMDB (HTTP %d).".formatted(status),
+                    "Temporary TMDB server error (HTTP %d).".formatted(status),
                     response.request().httpMethod(),
                     500L,
                     response.request()
@@ -42,9 +42,9 @@ public class TmdbErrorDecoder implements ErrorDecoder {
         }
 
         if (status >= 400) {
-            return new FalhaComunicacaoExternaException(
-                    ErrorCode.ERRO_COMUNICACAO_API_EXTERNA,
-                    "Erro na requisição para o TMDB em '%s' (HTTP %d).".formatted(methodKey, status)
+            return new ExternalCommunicationException(
+                    ErrorCode.EXTERNAL_API_COMMUNICATION_ERROR,
+                    "TMDB request failed on '%s' (HTTP %d).".formatted(methodKey, status)
             );
         }
 

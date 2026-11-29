@@ -8,48 +8,48 @@ import org.springframework.http.HttpStatus;
 @RequiredArgsConstructor
 public enum ErrorCode {
 
-    PARAMETRO_CATEGORIA_INVALIDO(
+    INVALID_CATEGORY_PARAMETER(
             "CS_001",
             HttpStatus.BAD_REQUEST,
-            "Parâmetro 'categorias' inválido ou não informado!"
+            "Parameter 'categorias' is invalid or empty!"
     ),
-    PARAMETRO_REGIAO_INVALIDO(
+    INVALID_REGION_PARAMETER(
             "CS_002",
             HttpStatus.BAD_REQUEST,
-            "Parâmetro 'regiao' com valor inválido!"
+            "Parameter 'regiao' has an invalid value!"
     ),
-    PARAMETRO_TIPO_MIDIA_INVALIDO(
+    INVALID_MEDIA_TYPE_PARAMETER(
             "CS_003",
             HttpStatus.BAD_REQUEST,
-            "Parâmetro 'tipo' com valor inválido!"
+            "Parameter 'tipo' has an invalid value!"
     ),
-    PARAMETRO_OBRIGATORIO_AUSENTE(
+    MISSING_REQUIRED_PARAMETER(
             "CS_004",
             HttpStatus.BAD_REQUEST,
-            "Parâmetro obrigatório não informado!"
+            "Required parameter is missing!"
     ),
-    ERRO_AUTENTICACAO_API_EXTERNA(
+    EXTERNAL_API_AUTH_ERROR(
             "CS_005",
             HttpStatus.BAD_GATEWAY,
-            "Falha de autenticação ao consultar serviço externo de streaming."
+            "Authentication failed while querying external streaming data provider."
     ),
-    LIMITE_REQUISICOES_API_EXTERNA(
+    EXTERNAL_API_RATE_LIMIT(
             "CS_006",
             HttpStatus.TOO_MANY_REQUESTS,
-            "Limite de requisições atingido no provedor externo de dados."
+            "Rate limit exceeded on external streaming data provider."
     ),
-    ERRO_COMUNICACAO_API_EXTERNA(
+    EXTERNAL_API_COMMUNICATION_ERROR(
             "CS_007",
             HttpStatus.BAD_GATEWAY,
-            "Falha na comunicação com o provedor externo de dados."
+            "Communication failure with external streaming data provider."
     ),
-    ERRO_INTERNO_SERVIDOR(
+    INTERNAL_SERVER_ERROR(
             "CS_999",
             HttpStatus.INTERNAL_SERVER_ERROR,
-            "Erro interno inesperado na API CineScope."
+            "Unexpected internal server error in CineScope API."
     );
 
-    private final String codigo;
+    private final String code;
     private final HttpStatus httpStatus;
-    private final String mensagemPadrao;
+    private final String defaultMessage;
 }

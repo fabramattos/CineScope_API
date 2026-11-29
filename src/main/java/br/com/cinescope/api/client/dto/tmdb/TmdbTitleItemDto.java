@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 
 /**
- * Response DTO isolado representando um item (filme ou série) retornado pela API externa do TMDB.
+ * Isolated response DTO representing a movie or TV series item returned by TMDB API.
  */
 @Getter
 @Builder

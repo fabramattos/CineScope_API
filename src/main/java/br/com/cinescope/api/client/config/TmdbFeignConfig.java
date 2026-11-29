@@ -10,8 +10,7 @@ import org.springframework.context.annotation.Bean;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Configuração específica do FeignClient do TMDB.
- * Sem @Configuration global para permanecer isolada ao client TMDB.
+ * Feign configuration isolated to TmdbClient (no global @Configuration annotation).
  */
 public class TmdbFeignConfig {
 

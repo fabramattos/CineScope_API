@@ -12,18 +12,18 @@ import java.util.List;
 @Schema(description = "Resposta consolidada comparando streamings de vídeo para as categorias solicitadas")
 public record ResultsResponse(
         @Schema(description = "Lista das categorias consultadas", example = "[\"Terror\", \"Documentário\"]")
-        List<String> categorias,
+        List<String> categories,
 
         @Schema(description = "Região consultada", example = "BR")
-        String regiao,
+        String region,
 
-        @Schema(description = "Tipo de mídia consultado", example = "TODOS")
-        String tipoMidia,
+        @Schema(description = "Tipo de mídia consultado", example = "ALL")
+        String mediaType,
 
         @Schema(description = "Streaming melhor ranqueado para o filtro informado", example = "Netflix")
-        String melhorStreaming,
+        String bestStreaming,
 
         @ArraySchema(schema = @Schema(implementation = ItemResponse.class))
-        List<ItemResponse> resultados
+        List<ItemResponse> results
 ) {
 }

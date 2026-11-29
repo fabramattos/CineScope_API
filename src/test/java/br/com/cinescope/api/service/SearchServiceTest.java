@@ -7,9 +7,9 @@ import br.com.cinescope.api.client.dto.tmdb.TmdbTitleItemDto;
 import br.com.cinescope.api.dto.response.ItemResponse;
 import br.com.cinescope.api.dto.response.ResultsResponse;
 import br.com.cinescope.api.infra.exception.ErrorCode;
-import br.com.cinescope.api.infra.exception.RequestParamCategoriaException;
-import br.com.cinescope.api.infra.exception.RequestParamRegiaoException;
-import br.com.cinescope.api.infra.exception.RequestParamTipoMidiaException;
+import br.com.cinescope.api.infra.exception.InvalidCategoryParameterException;
+import br.com.cinescope.api.infra.exception.InvalidMediaTypeParameterException;
+import br.com.cinescope.api.infra.exception.InvalidRegionParameterException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,22 +24,22 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class BuscaServiceTest {
+class SearchServiceTest {
 
     @Mock
     private TmdbClient tmdbClient;
 
-    private BuscaService buscaService;
+    private SearchService searchService;
 
     @BeforeEach
     void setUp() {
         NetflixStreamingService netflixService = new NetflixStreamingService(tmdbClient);
         PrimeVideoStreamingService primeVideoService = new PrimeVideoStreamingService(tmdbClient);
-        buscaService = new BuscaService(List.of(netflixService, primeVideoService));
+        searchService = new SearchService(List.of(netflixService, primeVideoService));
     }
 
     @Test
-    void deveCompararERanquearNetflixEPrimeVideoPorCategoriaTerror() {
+    void shouldCompareAndRankNetflixAndPrimeVideoByHorrorCategory() {
         when(tmdbClient.discoverMovies(any(TmdbDiscoverQueryParams.class)))
                 .thenAnswer(invocation -> {
                     TmdbDiscoverQueryParams params = invocation.getArgument(0);
@@ -51,7 +51,7 @@ class BuscaServiceTest {
                                 .results(List.of(
                                         TmdbTitleItemDto.builder()
                                                 .id(1L)
-                                                .title("Filme Terror Netflix")
+                                                .title("Netflix Horror Movie")
                                                 .voteAverage(7.8)
                                                 .voteCount(500)
                                                 .popularity(90.0)
@@ -68,7 +68,7 @@ class BuscaServiceTest {
                             .results(List.of(
                                     TmdbTitleItemDto.builder()
                                             .id(2L)
-                                            .title("Filme Terror Prime")
+                                            .title("Prime Horror Movie")
                                             .voteAverage(7.4)
                                             .voteCount(800)
                                             .popularity(95.0)
@@ -79,16 +79,16 @@ class BuscaServiceTest {
                             .build();
                 });
 
-        ResultsResponse response = buscaService.buscarStreamingsPorCategorias("Terror", "BR", "TODOS");
+        ResultsResponse response = searchService.searchStreamingsByCategories("Terror", "BR", "TODOS");
 
-        assertEquals("Amazon Prime Video", response.melhorStreaming());
-        assertEquals(2, response.resultados().size());
-        assertEquals("Amazon Prime Video", response.resultados().get(0).streaming());
-        assertEquals(450, response.resultados().get(0).totalTitulos());
-        assertEquals("Netflix", response.resultados().get(1).streaming());
-        assertEquals(320, response.resultados().get(1).totalTitulos());
+        assertEquals("Amazon Prime Video", response.bestStreaming());
+        assertEquals(2, response.results().size());
+        assertEquals("Amazon Prime Video", response.results().get(0).streaming());
+        assertEquals(450, response.results().get(0).totalTitles());
+        assertEquals("Netflix", response.results().get(1).streaming());
+        assertEquals(320, response.results().get(1).totalTitles());
 
-        // Terror não possui gênero nativo de série no TMDB; não deve consultar /discover/tv com ID de filme
+        // Horror has no native TV genre ID on TMDB; should not call /discover/tv with a movie genre ID
         verify(tmdbClient, never()).discoverTv(any());
 
         ArgumentCaptor<TmdbDiscoverQueryParams> captor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
@@ -98,7 +98,7 @@ class BuscaServiceTest {
     }
 
     @Test
-    void deveSomarFilmesESeriesQuandoCategoriaSuportarAmbos() {
+    void shouldSumMoviesAndSeriesWhenCategorySupportsBoth() {
         when(tmdbClient.discoverMovies(any())).thenReturn(
                 TmdbDiscoverResponse.builder().totalResults(100).results(List.of()).build()
         );
@@ -106,50 +106,64 @@ class BuscaServiceTest {
                 TmdbDiscoverResponse.builder().totalResults(50).results(List.of()).build()
         );
 
-        ResultsResponse response = buscaService.buscarStreamingsPorCategorias("Documentário,Ação", "BR", "TODOS");
+        ResultsResponse response = searchService.searchStreamingsByCategories("Documentário,Ação", "BR", "TODOS");
 
-        assertEquals(2, response.resultados().size());
-        assertTrue(response.resultados().stream().allMatch(item -> item.totalTitulos() == 150));
+        assertEquals(2, response.results().size());
+        assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 150));
     }
 
     @Test
-    void deveIsolarErroQuandoUmStreamingFalharSemQuebrarAResposta() {
+    void shouldNormalizeAndSortCategoriesRegardlessOfInputOrderOrLanguage() {
+        when(tmdbClient.discoverMovies(any())).thenReturn(
+                TmdbDiscoverResponse.builder().totalResults(100).results(List.of()).build()
+        );
+
+        ResultsResponse ptReverseOrder = searchService.searchStreamingsByCategories("SUSPENSE,TERROR", "BR", "TODOS");
+        ResultsResponse enNormalOrder = searchService.searchStreamingsByCategories("HORROR,THRILLER,HORROR", "BR", "ALL");
+
+        assertEquals(List.of("Terror", "Suspense"), ptReverseOrder.categories());
+        assertEquals(ptReverseOrder.categories(), enNormalOrder.categories());
+        assertEquals("ALL", ptReverseOrder.mediaType());
+    }
+
+    @Test
+    void shouldIsolateErrorWhenOneStreamingFailsWithoutBreakingResponse() {
         when(tmdbClient.discoverMovies(any())).thenAnswer(invocation -> {
             TmdbDiscoverQueryParams params = invocation.getArgument(0);
             if ("8|1796".equals(params.getWith_watch_providers())) {
-                throw new RuntimeException("Timeout simulado");
+                throw new RuntimeException("Simulated timeout");
             }
             return TmdbDiscoverResponse.builder().totalResults(200).results(List.of()).build();
         });
 
-        ResultsResponse response = buscaService.buscarStreamingsPorCategorias("TERROR", "BR", "FILME");
+        ResultsResponse response = searchService.searchStreamingsByCategories("HORROR", "BR", "MOVIE");
 
-        assertEquals("Amazon Prime Video", response.melhorStreaming());
-        ItemResponse primeiro = response.resultados().get(0);
-        ItemResponse segundo = response.resultados().get(1);
-        assertNull(primeiro.erro());
-        assertEquals("Netflix", segundo.streaming());
-        assertEquals("Timeout simulado", segundo.erro());
+        assertEquals("Amazon Prime Video", response.bestStreaming());
+        ItemResponse first = response.results().get(0);
+        ItemResponse second = response.results().get(1);
+        assertNull(first.error());
+        assertEquals("Netflix", second.streaming());
+        assertEquals("Simulated timeout", second.error());
     }
 
     @Test
-    void deveLancarExcecaoQuandoParametrosForemInvalidos() {
-        RequestParamCategoriaException catEx = assertThrows(
-                RequestParamCategoriaException.class,
-                () -> buscaService.buscarStreamingsPorCategorias("INVALIDA", "BR", "TODOS")
+    void shouldThrowExceptionWhenParametersAreInvalid() {
+        InvalidCategoryParameterException catEx = assertThrows(
+                InvalidCategoryParameterException.class,
+                () -> searchService.searchStreamingsByCategories("INVALID", "BR", "ALL")
         );
-        assertEquals(ErrorCode.PARAMETRO_CATEGORIA_INVALIDO, catEx.getErrorCode());
+        assertEquals(ErrorCode.INVALID_CATEGORY_PARAMETER, catEx.getErrorCode());
 
-        RequestParamRegiaoException regEx = assertThrows(
-                RequestParamRegiaoException.class,
-                () -> buscaService.buscarStreamingsPorCategorias("TERROR", "XX", "TODOS")
+        InvalidRegionParameterException regEx = assertThrows(
+                InvalidRegionParameterException.class,
+                () -> searchService.searchStreamingsByCategories("HORROR", "XX", "ALL")
         );
-        assertEquals(ErrorCode.PARAMETRO_REGIAO_INVALIDO, regEx.getErrorCode());
+        assertEquals(ErrorCode.INVALID_REGION_PARAMETER, regEx.getErrorCode());
 
-        RequestParamTipoMidiaException tipoEx = assertThrows(
-                RequestParamTipoMidiaException.class,
-                () -> buscaService.buscarStreamingsPorCategorias("TERROR", "BR", "PODCAST")
+        InvalidMediaTypeParameterException typeEx = assertThrows(
+                InvalidMediaTypeParameterException.class,
+                () -> searchService.searchStreamingsByCategories("HORROR", "BR", "PODCAST")
         );
-        assertEquals(ErrorCode.PARAMETRO_TIPO_MIDIA_INVALIDO, tipoEx.getErrorCode());
+        assertEquals(ErrorCode.INVALID_MEDIA_TYPE_PARAMETER, typeEx.getErrorCode());
     }
 }

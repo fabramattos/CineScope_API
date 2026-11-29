@@ -12,17 +12,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class ApiHealthIndicatorTest {
 
     @Test
-    void deveRetornarStatusUpComVersaoDevQuandoBuildPropertiesForNulo() {
+    void shouldReturnUpStatusWithDevVersionWhenBuildPropertiesIsNull() {
         ApiHealthIndicator indicator = new ApiHealthIndicator(null);
         Health health = indicator.health();
 
         assertEquals(Status.UP, health.getStatus());
-        assertEquals(true, health.getDetails().get("disponivel"));
-        assertEquals("dev", health.getDetails().get("versao"));
+        assertEquals(true, health.getDetails().get("available"));
+        assertEquals("dev", health.getDetails().get("version"));
     }
 
     @Test
-    void deveRetornarVersaoDoBuildPropertiesQuandoDisponivel() {
+    void shouldReturnBuildPropertiesVersionWhenAvailable() {
         Properties properties = new Properties();
         properties.setProperty("version", "0.1.00");
         BuildProperties buildProperties = new BuildProperties(properties);
@@ -31,7 +31,7 @@ class ApiHealthIndicatorTest {
         Health health = indicator.health();
 
         assertEquals(Status.UP, health.getStatus());
-        assertEquals(true, health.getDetails().get("disponivel"));
-        assertEquals("0.1.00", health.getDetails().get("versao"));
+        assertEquals(true, health.getDetails().get("available"));
+        assertEquals("0.1.00", health.getDetails().get("version"));
     }
 }

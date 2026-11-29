@@ -1,65 +1,56 @@
-# CineScope Backend
+*Mude o idioma:* [![pt-br](https://img.shields.io/badge/lang-pt--br-green.svg)](https://github.com/fabramattos/cineScope/blob/master/README_pt-BR.md)
+# 🎬 CineScope 🎬
+**CineScope** is a video streaming comparison API.<br>
+With it, users can:<br>
 
-API agregadora para comparação de catálogos de streaming de vídeo focada em ajudar o usuário a encontrar o **melhor streaming por categoria** (Terror, Documentário, Ação, Aventura, etc.).
+☑️ Compare video streaming catalogs by single or combined categories (Horror, Thriller, Documentary, Action, Adventure, etc.)<br>
+☑️ Rank platforms by total available titles and average rating of popular highlights across movies and series.<br>
+❎ Pick a movie in under 5 minutes without scrolling through three different apps until dinner gets cold.<br>
 
----
+Currently, we integrate with (Phase 1 — Architecture Validation):
+- **Subscription (SVOD):** Netflix and Amazon Prime Video (powered by TMDB / JustWatch regional watch providers).
 
-## Stack Tecnológica
+🚨 **_This repository contains the Backend API for CineScope_** 🚨
 
-- **Linguagem:** Java 25 (LTS) + Virtual Threads (`spring.threads.virtual.enabled=true`)
-- **Framework:** Spring Boot 4.1.3 (`spring-boot-starter-webmvc`, `actuator`, `validation`)
-- **Cliente HTTP Declarativo:** Spring Cloud OpenFeign (`2025.1.5`)
-- **Produtividade:** Lombok `1.18.48`
-- **Documentação OpenAPI:** SpringDoc OpenAPI `3.2.1` (`/swagger-ui` e `/swagger.json`)
-- **Resiliência:** Spring Framework 7 `@EnableResilientMethods` + Feign `Retryer` & `TmdbErrorDecoder`
-- **Testes:** JUnit 5, Mockito, Spring Boot WebMVC Test (`MockMvc`)
+## 🚧 Project Status 🚧
+![Badge in Development](http://img.shields.io/static/v1?label=STATUS&message=DEVELOPMENT&color=GREEN&style=for-the-badge)
 
----
+## 🚀 Stack 🚀
+ - Java 25 (LTS)
+ - Spring Boot 4.1 (WebMVC, Validation, Actuator)
+ - Spring Cloud OpenFeign (2025.1)
+ - Java Virtual Threads
+ - Lombok
+ - OpenAPI / Swagger (SpringDoc 3.2)
 
-## Separação de Pacotes (`br.com.cinescope.api`)
+## 📖 How to Use (Standalone API)
+Set the `TMDB_API_READ_TOKEN` environment variable (via `.env` or IDE environment configuration) and run the application.
+Then interact directly via HTTP requests or the interactive Swagger UI:
 
-```text
-br.com.cinescope.api
-├── controller/               # Endpoints REST (/v1/streamings, /v1/categorias)
-├── service/                  # CommandStreamingVideo, BuscaService (Virtual Threads) e implementações (Netflix, Prime Video)
-├── entity/                   # Entidades e Enums de domínio (CategoriaVideo, TipoMidia, StreamingPlataforma)
-├── dto/                      # Contratos LOCAIS da API CineScope (isolados dos clients externos)
-│   ├── request/              # RequestParams, RequestRegiao
-│   └── response/             # ResultsResponse, ItemResponse, TituloDestaqueResponse, ApiErrorMessageResponse
-├── client/                   # Camada isolada de integração externa via OpenFeign
-│   ├── api/                  # @FeignClient (TmdbClient)
-│   ├── config/               # TmdbFeignConfig, TmdbErrorDecoder
-│   └── dto/tmdb/             # Request/Response isolados da API externa TMDB
-├── infra/
-│   ├── configuration/        # ApiHealthIndicator, CorsConfig, ResilienceConfig, SpringDocConfigurations
-│   ├── exception/            # ErrorCode enum, CineScopeException, exceções específicas, GlobalExceptionHandler
-│   └── log/                  # Logs estruturados
-└── utilitario/               # Normalização de parâmetros (StringUtils)
-```
+- **Interactive Swagger-UI:** `http://localhost:8080/swagger-ui/index.html`
+- **OpenAPI 3.0 Contract (JSON for Frontends / AI Agents):** `http://localhost:8080/swagger.json`
+- **Health Check:** `http://localhost:8080/health`
+- **Main Endpoints:**
+  - `GET /v1/streamings?categorias=TERROR,SUSPENSE&regiao=BR&tipo=TODOS`
+  - `GET /v1/categorias`
 
----
+## 💡 Future Integrations 💡
+### New Streaming Services:
+- Disney+, Max (HBO Max), Paramount+, Apple TV+, Globoplay, Crunchyroll, and Mercado Play (free AVOD alternative).
 
-## Streamings Ativos (Fase 1 — Validação Arquitetural)
+### New Features
+- [ ] Dedicated database to track subscription pricing history and compute titles-per-price value ratios
+- [ ] Additional rating cross-checks (IMDb / streaming platform scores)
 
-- **Netflix** (`provider_id: 8|1796`, modelo `flatrate`)
-- **Amazon Prime Video** (`provider_id: 119`, modelo `flatrate` — exclui loja de aluguel/compra)
+## 💻 Developers 💻
 
----
-
-## Configuração e Execução Local
-
-1. Gere um **Read Access Token (Bearer v4)** gratuito em [TMDB Settings → API](https://www.themoviedb.org/settings/api).
-2. Configure a variável de ambiente (use `.env.example` como referência):
-   ```bash
-   export TMDB_API_READ_TOKEN="seu_token_bearer_aqui"
-   ```
-3. Execute a aplicação:
-   ```bash
-   ./gradlew bootRun
-   ```
-4. Acesse:
-   - **Swagger UI:** `http://localhost:8080/swagger-ui`
-   - **OpenAPI JSON:** `http://localhost:8080/swagger.json`
-   - **Healthcheck:** `http://localhost:8080/health`
-   - **Comparar streamings:** `GET http://localhost:8080/v1/streamings?categorias=TERROR,SUSPENSE&regiao=BR&tipo=TODOS`
-   - **Listar categorias:** `GET http://localhost:8080/v1/categorias`
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/fabramattos">
+        <img src="https://avatars.githubusercontent.com/u/45768087?v=4" width="100" height="100">
+      </a>
+      <br>Felipe Mattos (Backend)</br>
+    </td>
+  </tr>
+</table>

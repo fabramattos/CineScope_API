@@ -1,18 +1,18 @@
 package br.com.cinescope.api.service;
 
 import br.com.cinescope.api.client.api.TmdbClient;
-import br.com.cinescope.api.entity.StreamingPlataforma;
+import br.com.cinescope.api.entity.StreamingPlatform;
 import org.springframework.stereotype.Service;
 
 @Service
 public class PrimeVideoStreamingService extends AbstractTmdbStreamingService {
 
-    private static final StreamingPlataforma PRIME_VIDEO = StreamingPlataforma.builder()
-            .codigo("PRIME_VIDEO")
-            .nome("Amazon Prime Video")
-            // 119 = Amazon Prime Video assinatura (flatrate exclui títulos apenas de aluguel/compra da loja id=10)
+    private static final StreamingPlatform PRIME_VIDEO = StreamingPlatform.builder()
+            .code("PRIME_VIDEO")
+            .name("Amazon Prime Video")
+            // 119 = Amazon Prime Video subscription (flatrate excludes rent/buy titles from store id=10)
             .tmdbProviderIds("119")
-            .modeloMonetizacao("flatrate")
+            .monetizationModel("flatrate")
             .build();
 
     public PrimeVideoStreamingService(TmdbClient tmdbClient) {
@@ -20,7 +20,7 @@ public class PrimeVideoStreamingService extends AbstractTmdbStreamingService {
     }
 
     @Override
-    public StreamingPlataforma getPlataforma() {
+    public StreamingPlatform getPlatform() {
         return PRIME_VIDEO;
     }
 }

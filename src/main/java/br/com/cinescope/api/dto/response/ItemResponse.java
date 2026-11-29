@@ -16,24 +16,24 @@ public record ItemResponse(
         String streaming,
 
         @Schema(description = "Modelo de acesso considerado na consulta (ex.: flatrate, free/ads)", example = "flatrate")
-        String modeloMonetizacao,
+        String monetizationModel,
 
         @Schema(description = "Categorias consultadas", example = "[\"Terror\", \"Suspense\"]")
-        List<String> consultaCategorias,
+        List<String> queriedCategories,
 
         @Schema(description = "Quantidade total de títulos encontrados para o filtro informado", example = "384")
-        Integer totalTitulos,
+        Integer totalTitles,
 
         @Schema(description = "Média das notas dos principais títulos populares na categoria", example = "7.14")
-        Double notaMediaTopTitulos,
+        Double averageTopTitlesRating,
 
         @Schema(description = "Preço mensal de referência (reservado para futura persistência em banco próprio)", nullable = true)
-        BigDecimal precoMensalReferencia,
+        BigDecimal referenceMonthlyPrice,
 
-        @ArraySchema(schema = @Schema(implementation = TituloDestaqueResponse.class))
-        List<TituloDestaqueResponse> titulosDestaque,
+        @ArraySchema(schema = @Schema(implementation = TitleHighlightResponse.class))
+        List<TitleHighlightResponse> highlights,
 
         @Schema(description = "Mensagem de erro caso a consulta falhe especificamente para este streaming", nullable = true)
-        String erro
+        String error
 ) {
 }
