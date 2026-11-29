@@ -1,5 +1,6 @@
 package br.com.cinescope.api.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -26,4 +27,8 @@ public record ResultsResponse(
         @ArraySchema(schema = @Schema(implementation = ItemResponse.class))
         List<ItemResponse> results
 ) {
+    @JsonIgnore
+    public boolean hasErrors() {
+        return results == null || results.stream().anyMatch(item -> item.error() != null);
+    }
 }

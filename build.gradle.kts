@@ -45,6 +45,10 @@ dependencies {
     // Actuator / Healthcheck
     implementation("org.springframework.boot:spring-boot-starter-actuator")
 
+    // Cache & Redis
+    implementation("org.springframework.boot:spring-boot-starter-cache")
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
+
     // OpenFeign
     implementation("org.springframework.cloud:spring-cloud-starter-openfeign")
 

@@ -5,8 +5,10 @@ import br.com.cinescope.api.entity.VideoCategory;
 import lombok.Getter;
 import lombok.ToString;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 @Getter
 @ToString
@@ -25,6 +27,16 @@ public class SearchRequestParams {
         this.categories = categories;
         this.region = region;
         this.mediaType = mediaType;
+    }
+
+    public String buildCacheKey() {
+        String sortedCategories = categories.stream()
+                .map(Enum::name)
+                .distinct()
+                .sorted(Comparator.naturalOrder())
+                .collect(Collectors.joining("_"));
+
+        return "%s:%s:%s".formatted(region.getValue(), mediaType.name(), sortedCategories);
     }
 
     private static int generateId() {

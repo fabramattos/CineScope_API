@@ -6,6 +6,16 @@ spring:
   threads:
     virtual:
       enabled: true
+  cache:
+    type: redis
+    redis:
+      time-to-live: ${CACHE_TTL_MINUTES:30}m
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6380}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3s
 
 server:
   forward-headers-strategy: native

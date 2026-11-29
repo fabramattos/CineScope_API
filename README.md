@@ -17,15 +17,22 @@ Currently, we integrate with (Phase 1 — Architecture Validation):
 
 ## 🚀 Stack 🚀
  - Java 25 (LTS)
- - Spring Boot 4.1 (WebMVC, Validation, Actuator)
+ - Spring Boot 4.1 (WebMVC, Validation, Actuator, Cache)
  - Spring Cloud OpenFeign (2025.1)
+ - Redis (Spring Data Redis)
+ - Docker & Docker Compose
  - Java Virtual Threads
  - Lombok
  - OpenAPI / Swagger (SpringDoc 3.2)
 
 ## 📖 How to Use (Standalone API)
-Set the `TMDB_API_READ_TOKEN` environment variable (via `.env` or IDE environment configuration) and run the application.
-Then interact directly via HTTP requests or the interactive Swagger UI:
+1. Start the dedicated local Redis container (runs on port `6380` to avoid colliding with default `6379` containers):
+   ```bash
+   docker compose up -d
+   ```
+2. Set the `TMDB_API_READ_TOKEN` environment variable (via `.env` or IDE environment configuration) and run the application.
+   - Local runs connect to `localhost:6380` by default; production (`SPRING_PROFILES_ACTIVE=prod`) uses `REDIS_HOST`, `REDIS_PORT` (default `6379`), and `REDIS_PASSWORD`.
+3. Test directly via HTTP requests or the interactive Swagger UI:
 
 - **Interactive Swagger-UI:** `http://localhost:8080/swagger-ui/index.html`
 - **OpenAPI 3.0 Contract (JSON for Frontends / AI Agents):** `http://localhost:8080/swagger.json`

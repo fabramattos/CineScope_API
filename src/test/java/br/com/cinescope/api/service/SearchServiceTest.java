@@ -35,7 +35,8 @@ class SearchServiceTest {
     void setUp() {
         NetflixStreamingService netflixService = new NetflixStreamingService(tmdbClient);
         PrimeVideoStreamingService primeVideoService = new PrimeVideoStreamingService(tmdbClient);
-        searchService = new SearchService(List.of(netflixService, primeVideoService));
+        StreamingSearchExecutor executor = new StreamingSearchExecutor(List.of(netflixService, primeVideoService));
+        searchService = new SearchService(executor);
     }
 
     @Test
