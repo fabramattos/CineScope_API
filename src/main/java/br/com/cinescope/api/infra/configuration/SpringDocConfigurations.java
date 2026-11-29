@@ -5,23 +5,38 @@ import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.servers.Server;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Configuration
 public class SpringDocConfigurations {
 
     @Bean
-    public OpenAPI customOpenAPI(@Autowired(required = false) BuildProperties buildProperties) {
+    public OpenAPI customOpenAPI(
+            @Autowired(required = false) BuildProperties buildProperties,
+            @Value("${SWAGGER_SERVER_URL:}") String swaggerServerUrl,
+            @Value("${RAILWAY_PUBLIC_DOMAIN:}") String railwayPublicDomain
+    ) {
         String version = buildProperties != null ? buildProperties.getVersion() : "0.1.00";
 
+        List<Server> servers = new ArrayList<>();
+        servers.add(new Server().url("/").description("Current Server"));
+
+        if (swaggerServerUrl != null && !swaggerServerUrl.isBlank()) {
+            servers.add(new Server().url(swaggerServerUrl.trim()).description("Configured Server"));
+        } else if (railwayPublicDomain != null && !railwayPublicDomain.isBlank()) {
+            servers.add(new Server().url("https://" + railwayPublicDomain.trim()).description("Production Server (Railway)"));
+        }
+
+        servers.add(new Server().url("http://localhost:8080").description("Local Development Server"));
+
         return new OpenAPI()
-                .servers(List.of(
-                        new Server().url("http://localhost:8080").description("Local Development Server")
-                ))
+                .servers(servers)
                 .info(new Info()
                         .version(version)
                         .title("CineScope API")
