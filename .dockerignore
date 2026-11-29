@@ -1,0 +1,11 @@
+.git
+.gradle
+.idea
+.vscode
+build
+out
+.env
+analise-streamings-brasil.html
+skills
+docker-compose.yml
+README*.md

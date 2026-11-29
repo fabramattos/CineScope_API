@@ -18,6 +18,7 @@ spring:
       timeout: 3s
 
 server:
+  port: ${PORT:8080}
   forward-headers-strategy: native
 
 springdoc:
