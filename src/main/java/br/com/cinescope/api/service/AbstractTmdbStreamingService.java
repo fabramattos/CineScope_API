@@ -8,6 +8,7 @@ import br.com.cinescope.api.dto.request.SearchRegion;
 import br.com.cinescope.api.dto.request.SearchRequestParams;
 import br.com.cinescope.api.dto.response.ItemResponse;
 import br.com.cinescope.api.dto.response.TitleHighlightResponse;
+import br.com.cinescope.api.entity.CategoryOperator;
 import br.com.cinescope.api.entity.MediaType;
 import br.com.cinescope.api.entity.StreamingPlatform;
 import br.com.cinescope.api.entity.VideoCategory;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
@@ -45,7 +47,7 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
             List<TitleHighlightResponse> accumulatedHighlights = new ArrayList<>();
 
             if (shouldQueryMovies(requestParams.getMediaType())) {
-                String movieGenres = buildMovieGenres(requestParams.getCategories());
+                String movieGenres = buildMovieGenres(requestParams.getCategories(), requestParams.getOperator());
                 if (!movieGenres.isBlank()) {
                     TmdbDiscoverResponse moviesResponse = tmdbClient.discoverMovies(
                             buildQuery(platform, requestParams.getRegion(), movieGenres, language)
@@ -58,7 +60,7 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
             }
 
             if (shouldQuerySeries(requestParams.getMediaType())) {
-                String tvGenres = buildTvGenres(requestParams.getCategories());
+                String tvGenres = buildTvGenres(requestParams.getCategories(), requestParams.getOperator());
                 if (!tvGenres.isBlank()) {
                     TmdbDiscoverResponse tvResponse = tmdbClient.discoverTv(
                             buildQuery(platform, requestParams.getRegion(), tvGenres, language)
@@ -127,22 +129,30 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
         return mediaType == MediaType.SERIES || mediaType == MediaType.ALL;
     }
 
-    private String buildMovieGenres(List<VideoCategory> categories) {
-        return categories.stream()
-                .map(VideoCategory::getTmdbMovieGenreId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .map(String::valueOf)
-                .collect(Collectors.joining("|"));
+    private String buildMovieGenres(List<VideoCategory> categories, CategoryOperator operator) {
+        return buildGenres(categories, operator, VideoCategory::getTmdbMovieGenreId);
     }
 
-    private String buildTvGenres(List<VideoCategory> categories) {
+    private String buildTvGenres(List<VideoCategory> categories, CategoryOperator operator) {
+        return buildGenres(categories, operator, VideoCategory::getTmdbTvGenreId);
+    }
+
+    private String buildGenres(
+            List<VideoCategory> categories,
+            CategoryOperator operator,
+            Function<VideoCategory, Integer> genreIdExtractor
+    ) {
+        if (operator == CategoryOperator.AND
+                && categories.stream().map(genreIdExtractor).anyMatch(Objects::isNull)) {
+            return "";
+        }
+
         return categories.stream()
-                .map(VideoCategory::getTmdbTvGenreId)
+                .map(genreIdExtractor)
                 .filter(Objects::nonNull)
                 .distinct()
                 .map(String::valueOf)
-                .collect(Collectors.joining("|"));
+                .collect(Collectors.joining(operator.getTmdbSeparator()));
     }
 
     private String resolveLanguage(SearchRegion region) {

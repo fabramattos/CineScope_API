@@ -5,6 +5,7 @@ import br.com.cinescope.api.dto.response.ItemResponse;
 import br.com.cinescope.api.dto.response.ResultsResponse;
 import br.com.cinescope.api.infra.exception.GlobalExceptionHandler;
 import br.com.cinescope.api.infra.exception.InvalidCategoryParameterException;
+import br.com.cinescope.api.infra.exception.InvalidOperatorParameterException;
 import br.com.cinescope.api.service.SearchService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,7 @@ class SearchControllerTest {
     void shouldReturn200WhenSearchingStreamingsByCategory() throws Exception {
         ResultsResponse mockResponse = ResultsResponse.builder()
                 .categories(List.of("Terror"))
+                .operator("OR")
                 .region("BR")
                 .mediaType("ALL")
                 .bestStreaming("Netflix")
@@ -48,13 +50,36 @@ class SearchControllerTest {
                 ))
                 .build();
 
-        when(searchService.searchStreamingsByCategories("TERROR", "BR", "TODOS"))
+        when(searchService.searchStreamingsByCategories("TERROR", "BR", "TODOS", "OU"))
                 .thenReturn(mockResponse);
 
         mockMvc.perform(get("/v1/streamings").param("categorias", "TERROR"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.operator").value("OR"))
                 .andExpect(jsonPath("$.bestStreaming").value("Netflix"))
                 .andExpect(jsonPath("$.results[0].totalTitles").value(350));
+    }
+
+    @Test
+    void shouldForwardOperadorParameterWhenProvided() throws Exception {
+        ResultsResponse mockResponse = ResultsResponse.builder()
+                .categories(List.of("Terror", "Ficção Científica"))
+                .operator("AND")
+                .region("BR")
+                .mediaType("ALL")
+                .bestStreaming("Amazon Prime Video")
+                .results(List.of())
+                .build();
+
+        when(searchService.searchStreamingsByCategories("TERROR,FICCAO_CIENTIFICA", "BR", "TODOS", "E"))
+                .thenReturn(mockResponse);
+
+        mockMvc.perform(get("/v1/streamings")
+                        .param("categorias", "TERROR,FICCAO_CIENTIFICA")
+                        .param("operador", "E"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.operator").value("AND"))
+                .andExpect(jsonPath("$.bestStreaming").value("Amazon Prime Video"));
     }
 
     @Test
@@ -66,12 +91,24 @@ class SearchControllerTest {
 
     @Test
     void shouldReturn400WithErrorCodeWhenCategoryIsInvalid() throws Exception {
-        when(searchService.searchStreamingsByCategories("INVALID", "BR", "TODOS"))
+        when(searchService.searchStreamingsByCategories("INVALID", "BR", "TODOS", "OU"))
                 .thenThrow(new InvalidCategoryParameterException("INVALID"));
 
         mockMvc.perform(get("/v1/streamings").param("categorias", "INVALID"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("CS_001"));
+    }
+
+    @Test
+    void shouldReturn400WithErrorCodeWhenOperatorIsInvalid() throws Exception {
+        when(searchService.searchStreamingsByCategories("TERROR", "BR", "TODOS", "XOR"))
+                .thenThrow(new InvalidOperatorParameterException());
+
+        mockMvc.perform(get("/v1/streamings")
+                        .param("categorias", "TERROR")
+                        .param("operador", "XOR"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("CS_008"));
     }
 
     @Test

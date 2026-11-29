@@ -43,6 +43,11 @@ public enum ErrorCode {
             HttpStatus.BAD_GATEWAY,
             "Communication failure with external streaming data provider."
     ),
+    INVALID_OPERATOR_PARAMETER(
+            "CS_008",
+            HttpStatus.BAD_REQUEST,
+            "Parameter 'operador' has an invalid value!"
+    ),
     INTERNAL_SERVER_ERROR(
             "CS_999",
             HttpStatus.INTERNAL_SERVER_ERROR,

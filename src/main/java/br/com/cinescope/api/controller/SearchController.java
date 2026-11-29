@@ -73,9 +73,17 @@ public class SearchController {
                     schema = @Schema(type = "string", allowableValues = {"TODOS", "FILME", "SERIE", "ALL", "MOVIE", "SERIES"}, defaultValue = "TODOS", example = "TODOS"),
                     required = false
             )
-            @RequestParam(name = "tipo", defaultValue = "TODOS") String mediaType
+            @RequestParam(name = "tipo", defaultValue = "TODOS") String mediaType,
+
+            @Parameter(
+                    name = "operador",
+                    description = "Operador lógico aplicado quando múltiplas categorias são informadas: OU/OR (qualquer categoria) ou E/AND (todas simultaneamente)",
+                    schema = @Schema(type = "string", allowableValues = {"OU", "OR", "E", "AND"}, defaultValue = "OU", example = "OU"),
+                    required = false
+            )
+            @RequestParam(name = "operador", defaultValue = "OU") String operator
     ) {
-        return ResponseEntity.ok(searchService.searchStreamingsByCategories(categories, region, mediaType));
+        return ResponseEntity.ok(searchService.searchStreamingsByCategories(categories, region, mediaType, operator));
     }
 
     @Operation(

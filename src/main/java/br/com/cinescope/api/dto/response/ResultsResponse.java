@@ -15,6 +15,9 @@ public record ResultsResponse(
         @Schema(description = "Lista das categorias consultadas", example = "[\"Terror\", \"Documentário\"]")
         List<String> categories,
 
+        @Schema(description = "Operador lógico aplicado entre as categorias (OR ou AND)", example = "OR")
+        String operator,
+
         @Schema(description = "Região consultada", example = "BR")
         String region,
 

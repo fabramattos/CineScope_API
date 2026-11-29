@@ -49,6 +49,7 @@ public class StreamingSearchExecutor {
 
         return ResultsResponse.builder()
                 .categories(requestParams.getCategories().stream().map(VideoCategory::getDisplayName).toList())
+                .operator(requestParams.getOperator().name())
                 .region(requestParams.getRegion().getValue())
                 .mediaType(requestParams.getMediaType().name())
                 .bestStreaming(bestStreaming)

@@ -61,12 +61,28 @@ class SearchCachingTest {
         );
 
         ResultsResponse firstCall = searchService.searchStreamingsByCategories("TERROR,SUSPENSE", "BR", "TODOS");
-        ResultsResponse secondCall = searchService.searchStreamingsByCategories("SUSPENSE,TERROR", "BR", "ALL");
+        ResultsResponse secondCall = searchService.searchStreamingsByCategories("SUSPENSE,TERROR", "BR", "ALL", "OR");
 
         assertEquals(firstCall, secondCall);
-        assertNotNull(cacheManager.getCache(RedisCacheConfig.STREAMING_SEARCH_CACHE).get("BR:ALL:HORROR_THRILLER"));
+        assertNotNull(cacheManager.getCache(RedisCacheConfig.STREAMING_SEARCH_CACHE).get("BR:ALL:OR:HORROR_THRILLER"));
         // Only called during the first request (once per streaming: Netflix + Prime Video = 2)
         verify(tmdbClient, times(2)).discoverMovies(any(TmdbDiscoverQueryParams.class));
+    }
+
+    @Test
+    void shouldSeparateCacheEntriesForOrAndAndOperators() {
+        when(tmdbClient.discoverMovies(any(TmdbDiscoverQueryParams.class))).thenReturn(
+                TmdbDiscoverResponse.builder().totalResults(120).results(List.of()).build()
+        );
+
+        ResultsResponse orResponse = searchService.searchStreamingsByCategories("TERROR,SUSPENSE", "BR", "FILME", "OU");
+        ResultsResponse andResponse = searchService.searchStreamingsByCategories("TERROR,SUSPENSE", "BR", "FILME", "E");
+
+        assertEquals("OR", orResponse.operator());
+        assertEquals("AND", andResponse.operator());
+        assertNotNull(cacheManager.getCache(RedisCacheConfig.STREAMING_SEARCH_CACHE).get("BR:MOVIE:OR:HORROR_THRILLER"));
+        assertNotNull(cacheManager.getCache(RedisCacheConfig.STREAMING_SEARCH_CACHE).get("BR:MOVIE:AND:HORROR_THRILLER"));
+        verify(tmdbClient, times(4)).discoverMovies(any(TmdbDiscoverQueryParams.class));
     }
 
     @Test
@@ -77,6 +93,6 @@ class SearchCachingTest {
         ResultsResponse response = searchService.searchStreamingsByCategories("TERROR", "BR", "FILME");
 
         assertTrue(response.hasErrors());
-        assertNull(cacheManager.getCache(RedisCacheConfig.STREAMING_SEARCH_CACHE).get("BR:MOVIE:HORROR"));
+        assertNull(cacheManager.getCache(RedisCacheConfig.STREAMING_SEARCH_CACHE).get("BR:MOVIE:OR:HORROR"));
     }
 }

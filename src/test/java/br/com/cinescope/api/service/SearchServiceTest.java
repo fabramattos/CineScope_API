@@ -9,6 +9,7 @@ import br.com.cinescope.api.dto.response.ResultsResponse;
 import br.com.cinescope.api.infra.exception.ErrorCode;
 import br.com.cinescope.api.infra.exception.InvalidCategoryParameterException;
 import br.com.cinescope.api.infra.exception.InvalidMediaTypeParameterException;
+import br.com.cinescope.api.infra.exception.InvalidOperatorParameterException;
 import br.com.cinescope.api.infra.exception.InvalidRegionParameterException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,7 @@ class SearchServiceTest {
         ResultsResponse response = searchService.searchStreamingsByCategories("Terror", "BR", "TODOS");
 
         assertEquals("Amazon Prime Video", response.bestStreaming());
+        assertEquals("OR", response.operator());
         assertEquals(2, response.results().size());
         assertEquals("Amazon Prime Video", response.results().get(0).streaming());
         assertEquals(450, response.results().get(0).totalTitles());
@@ -111,6 +113,71 @@ class SearchServiceTest {
 
         assertEquals(2, response.results().size());
         assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 150));
+    }
+
+    @Test
+    void shouldUsePipeForOrOperatorAndIncludeSupportedTvGenres() {
+        when(tmdbClient.discoverMovies(any())).thenReturn(
+                TmdbDiscoverResponse.builder().totalResults(100).results(List.of()).build()
+        );
+        when(tmdbClient.discoverTv(any())).thenReturn(
+                TmdbDiscoverResponse.builder().totalResults(40).results(List.of()).build()
+        );
+
+        ResultsResponse response = searchService.searchStreamingsByCategories("Ficção Científica,Terror", "BR", "TODOS", "OU");
+
+        assertEquals("OR", response.operator());
+        assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 140));
+
+        ArgumentCaptor<TmdbDiscoverQueryParams> movieCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
+        verify(tmdbClient, times(2)).discoverMovies(movieCaptor.capture());
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "27|878".equals(p.getWith_genres())));
+
+        ArgumentCaptor<TmdbDiscoverQueryParams> tvCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
+        verify(tmdbClient, times(2)).discoverTv(tvCaptor.capture());
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "10765".equals(p.getWith_genres())));
+    }
+
+    @Test
+    void shouldUseCommaForAndOperatorAndSkipTvWhenAnyCategoryLacksTvGenre() {
+        when(tmdbClient.discoverMovies(any())).thenReturn(
+                TmdbDiscoverResponse.builder().totalResults(25).results(List.of()).build()
+        );
+
+        ResultsResponse response = searchService.searchStreamingsByCategories("Ficção Científica,Terror", "BR", "TODOS", "E");
+
+        assertEquals("AND", response.operator());
+        assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 25));
+
+        ArgumentCaptor<TmdbDiscoverQueryParams> movieCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
+        verify(tmdbClient, times(2)).discoverMovies(movieCaptor.capture());
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "27,878".equals(p.getWith_genres())));
+
+        // HORROR has no native TV genre on TMDB, so AND mode must not query /discover/tv only with Sci-Fi
+        verify(tmdbClient, never()).discoverTv(any());
+    }
+
+    @Test
+    void shouldUseCommaForAndOperatorOnBothMoviesAndSeriesWhenAllCategoriesSupportTv() {
+        when(tmdbClient.discoverMovies(any())).thenReturn(
+                TmdbDiscoverResponse.builder().totalResults(30).results(List.of()).build()
+        );
+        when(tmdbClient.discoverTv(any())).thenReturn(
+                TmdbDiscoverResponse.builder().totalResults(12).results(List.of()).build()
+        );
+
+        ResultsResponse response = searchService.searchStreamingsByCategories("Ação,Drama", "BR", "TODOS", "AND");
+
+        assertEquals("AND", response.operator());
+        assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 42));
+
+        ArgumentCaptor<TmdbDiscoverQueryParams> movieCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
+        verify(tmdbClient, times(2)).discoverMovies(movieCaptor.capture());
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "28,18".equals(p.getWith_genres())));
+
+        ArgumentCaptor<TmdbDiscoverQueryParams> tvCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
+        verify(tmdbClient, times(2)).discoverTv(tvCaptor.capture());
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "10759,18".equals(p.getWith_genres())));
     }
 
     @Test
@@ -166,5 +233,11 @@ class SearchServiceTest {
                 () -> searchService.searchStreamingsByCategories("HORROR", "BR", "PODCAST")
         );
         assertEquals(ErrorCode.INVALID_MEDIA_TYPE_PARAMETER, typeEx.getErrorCode());
+
+        InvalidOperatorParameterException opEx = assertThrows(
+                InvalidOperatorParameterException.class,
+                () -> searchService.searchStreamingsByCategories("HORROR", "BR", "ALL", "XOR")
+        );
+        assertEquals(ErrorCode.INVALID_OPERATOR_PARAMETER, opEx.getErrorCode());
     }
 }

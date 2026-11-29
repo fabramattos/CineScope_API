@@ -4,10 +4,12 @@ import br.com.cinescope.api.dto.request.SearchRegion;
 import br.com.cinescope.api.dto.request.SearchRequestParams;
 import br.com.cinescope.api.dto.response.AvailableCategoryResponse;
 import br.com.cinescope.api.dto.response.ResultsResponse;
+import br.com.cinescope.api.entity.CategoryOperator;
 import br.com.cinescope.api.entity.MediaType;
 import br.com.cinescope.api.entity.VideoCategory;
 import br.com.cinescope.api.infra.exception.InvalidCategoryParameterException;
 import br.com.cinescope.api.infra.exception.InvalidMediaTypeParameterException;
+import br.com.cinescope.api.infra.exception.InvalidOperatorParameterException;
 import br.com.cinescope.api.infra.exception.InvalidRegionParameterException;
 import br.com.cinescope.api.infra.log.Logs;
 import br.com.cinescope.api.util.StringUtils;
@@ -31,11 +33,21 @@ public class SearchService {
             String regionParam,
             String mediaTypeParam
     ) {
+        return searchStreamingsByCategories(categoriesParam, regionParam, mediaTypeParam, CategoryOperator.OR.name());
+    }
+
+    public ResultsResponse searchStreamingsByCategories(
+            String categoriesParam,
+            String regionParam,
+            String mediaTypeParam,
+            String operatorParam
+    ) {
         List<VideoCategory> categories = parseCategories(categoriesParam);
         SearchRegion region = validateRegion(regionParam);
         MediaType mediaType = validateMediaType(mediaTypeParam);
+        CategoryOperator operator = validateOperator(operatorParam);
 
-        SearchRequestParams requestParams = new SearchRequestParams(categories, region, mediaType);
+        SearchRequestParams requestParams = new SearchRequestParams(categories, region, mediaType, operator);
         String cacheKey = requestParams.buildCacheKey();
 
         Logs.searchStarted(requestParams);
@@ -93,5 +105,13 @@ public class SearchService {
         }
         return MediaType.fromParam(mediaTypeParam)
                 .orElseThrow(InvalidMediaTypeParameterException::new);
+    }
+
+    private CategoryOperator validateOperator(String operatorParam) {
+        if (operatorParam == null || operatorParam.isBlank()) {
+            throw new InvalidOperatorParameterException();
+        }
+        return CategoryOperator.fromParam(operatorParam)
+                .orElseThrow(InvalidOperatorParameterException::new);
     }
 }
