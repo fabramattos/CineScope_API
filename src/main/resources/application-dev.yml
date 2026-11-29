@@ -1,0 +1,4 @@
+logging:
+  level:
+    root: INFO
+    br.com.cinescope.api.client.api: DEBUG

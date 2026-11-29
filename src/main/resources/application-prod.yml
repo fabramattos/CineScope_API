@@ -1,0 +1,9 @@
+server:
+  port: ${PORT:8080}
+  address: 0.0.0.0
+  tomcat:
+    connection-timeout: 30s
+
+logging:
+  level:
+    root: INFO
