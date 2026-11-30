@@ -7,8 +7,8 @@ With it, users can:<br>
 ☑️ Rank platforms by total available titles and average rating of popular highlights across movies and series.<br>
 ❎ Pick a movie in under 5 minutes without scrolling through three different apps until dinner gets cold.<br>
 
-Currently, we integrate with (Phase 1 — Architecture Validation):
-- **Subscription (SVOD):** Netflix and Amazon Prime Video (powered by TMDB / JustWatch regional watch providers).
+Currently, we integrate with:
+- **Subscription (SVOD):** Netflix, Amazon Prime Video, Disney+, and HBO Max (Max) (powered by TMDB / JustWatch regional watch providers).
 
 🚨 **_This repository contains the Backend API for CineScope_** 🚨
 
@@ -43,7 +43,7 @@ Currently, we integrate with (Phase 1 — Architecture Validation):
 
 ## 💡 Future Integrations 💡
 ### New Streaming Services:
-- Disney+, Max (HBO Max), Paramount+, Apple TV+, Globoplay, Crunchyroll, and Mercado Play (free AVOD alternative).
+- Globoplay, Apple TV+, Paramount+, MUBI, Looke, Crunchyroll, and Mercado Play (free AVOD alternative).
 
 ### New Features
 - [ ] Dedicated database to track subscription pricing history and compute titles-per-price value ratios

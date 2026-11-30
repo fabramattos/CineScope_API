@@ -6,8 +6,8 @@ Com ela, o usuário pode:<br>
 - ☑️ ranquear plataformas pela quantidade de títulos disponíveis e média de avaliação dos destaques entre filmes e séries.<br>
 - ❎ escolher um filme em menos de 5 minutos sem rodar três aplicativos até o jantar esfriar.<br>
 
-No momento, conectamos com (Fase 1 — Validação de Arquitetura):
-- **Assinatura (SVOD):** Netflix e Amazon Prime Video (via provedores regionais do TMDB / JustWatch).
+No momento, conectamos com:
+- **Assinatura (SVOD):** Netflix, Amazon Prime Video, Disney+ e HBO Max (Max) (via provedores regionais do TMDB / JustWatch).
 
 🚨 **_Este repositório contém a API Backend do CineScope_** 🚨
 
@@ -42,7 +42,7 @@ No momento, conectamos com (Fase 1 — Validação de Arquitetura):
 
 ## 💡 Futuras implementações 💡
 ### Novos Streamings:
-- Disney+, Max (HBO Max), Paramount+, Apple TV+, Globoplay, Crunchyroll e Mercado Play (alternativa gratuita com anúncios).
+- Globoplay, Apple TV+, Paramount+, MUBI, Looke, Crunchyroll e Mercado Play (alternativa gratuita com anúncios).
 
 ### Novas funcionalidades
 - [ ] Banco de dados próprio para histórico de preços de assinatura e cálculo de custo-benefício (títulos/preço)

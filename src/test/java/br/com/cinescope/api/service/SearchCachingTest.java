@@ -65,8 +65,8 @@ class SearchCachingTest {
 
         assertEquals(firstCall, secondCall);
         assertNotNull(cacheManager.getCache(RedisCacheConfig.STREAMING_SEARCH_CACHE).get("BR:ALL:OR:HORROR_THRILLER"));
-        // Only called during the first request (once per streaming: Netflix + Prime Video = 2)
-        verify(tmdbClient, times(2)).discoverMovies(any(TmdbDiscoverQueryParams.class));
+        // Only called during the first request (once per streaming: Netflix + Prime Video + Disney+ + HBO Max = 4)
+        verify(tmdbClient, times(4)).discoverMovies(any(TmdbDiscoverQueryParams.class));
     }
 
     @Test
@@ -82,7 +82,7 @@ class SearchCachingTest {
         assertEquals("AND", andResponse.operator());
         assertNotNull(cacheManager.getCache(RedisCacheConfig.STREAMING_SEARCH_CACHE).get("BR:MOVIE:OR:HORROR_THRILLER"));
         assertNotNull(cacheManager.getCache(RedisCacheConfig.STREAMING_SEARCH_CACHE).get("BR:MOVIE:AND:HORROR_THRILLER"));
-        verify(tmdbClient, times(4)).discoverMovies(any(TmdbDiscoverQueryParams.class));
+        verify(tmdbClient, times(8)).discoverMovies(any(TmdbDiscoverQueryParams.class));
     }
 
     @Test

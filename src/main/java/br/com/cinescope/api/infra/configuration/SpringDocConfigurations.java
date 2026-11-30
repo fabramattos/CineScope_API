@@ -44,9 +44,11 @@ public class SpringDocConfigurations {
                                 ### Visão Geral
                                 API agregadora de catálogos de streaming de vídeo focada em encontrar a melhor plataforma para o usuário com base em categorias (Terror, Documentário, Ação, Aventura, etc.).
                                 
-                                **Streamings ativos (Fase 1 - Validação):**
+                                **Streamings ativos:**
                                 - Netflix
                                 - Amazon Prime Video
+                                - Disney+
+                                - HBO Max (Max)
                                 
                                 ### Fonte de Dados
                                 Consulta via OpenFeign na API do TMDB (dados regionais JustWatch), com separação estrita entre DTOs externos e contratos locais.

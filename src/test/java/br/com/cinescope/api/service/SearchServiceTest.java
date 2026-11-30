@@ -36,17 +36,21 @@ class SearchServiceTest {
     void setUp() {
         NetflixStreamingService netflixService = new NetflixStreamingService(tmdbClient);
         PrimeVideoStreamingService primeVideoService = new PrimeVideoStreamingService(tmdbClient);
-        StreamingSearchExecutor executor = new StreamingSearchExecutor(List.of(netflixService, primeVideoService));
+        DisneyPlusStreamingService disneyPlusService = new DisneyPlusStreamingService(tmdbClient);
+        MaxStreamingService maxService = new MaxStreamingService(tmdbClient);
+        StreamingSearchExecutor executor = new StreamingSearchExecutor(
+                List.of(netflixService, primeVideoService, disneyPlusService, maxService)
+        );
         searchService = new SearchService(executor);
     }
 
     @Test
-    void shouldCompareAndRankNetflixAndPrimeVideoByHorrorCategory() {
+    void shouldCompareAndRankStreamingsByHorrorCategory() {
         when(tmdbClient.discoverMovies(any(TmdbDiscoverQueryParams.class)))
                 .thenAnswer(invocation -> {
                     TmdbDiscoverQueryParams params = invocation.getArgument(0);
-                    if ("8|1796".equals(params.getWith_watch_providers())) {
-                        return TmdbDiscoverResponse.builder()
+                    return switch (params.getWith_watch_providers()) {
+                        case "8|1796" -> TmdbDiscoverResponse.builder()
                                 .page(1)
                                 .totalResults(320)
                                 .totalPages(16)
@@ -62,40 +66,76 @@ class SearchServiceTest {
                                                 .build()
                                 ))
                                 .build();
-                    }
-                    return TmdbDiscoverResponse.builder()
-                            .page(1)
-                            .totalResults(450)
-                            .totalPages(23)
-                            .results(List.of(
-                                    TmdbTitleItemDto.builder()
-                                            .id(2L)
-                                            .title("Prime Horror Movie")
-                                            .voteAverage(7.4)
-                                            .voteCount(800)
-                                            .popularity(95.0)
-                                            .releaseDate("2023-10-31")
-                                            .posterPath("/prime.jpg")
-                                            .build()
-                            ))
-                            .build();
+                        case "119" -> TmdbDiscoverResponse.builder()
+                                .page(1)
+                                .totalResults(450)
+                                .totalPages(23)
+                                .results(List.of(
+                                        TmdbTitleItemDto.builder()
+                                                .id(2L)
+                                                .title("Prime Horror Movie")
+                                                .voteAverage(7.4)
+                                                .voteCount(800)
+                                                .popularity(95.0)
+                                                .releaseDate("2023-10-31")
+                                                .posterPath("/prime.jpg")
+                                                .build()
+                                ))
+                                .build();
+                        case "337" -> TmdbDiscoverResponse.builder()
+                                .page(1)
+                                .totalResults(180)
+                                .totalPages(9)
+                                .results(List.of(
+                                        TmdbTitleItemDto.builder()
+                                                .id(3L)
+                                                .title("Disney+ Horror Movie")
+                                                .voteAverage(7.1)
+                                                .voteCount(300)
+                                                .popularity(80.0)
+                                                .releaseDate("2022-10-14")
+                                                .posterPath("/disney.jpg")
+                                                .build()
+                                ))
+                                .build();
+                        default -> TmdbDiscoverResponse.builder()
+                                .page(1)
+                                .totalResults(260)
+                                .totalPages(13)
+                                .results(List.of(
+                                        TmdbTitleItemDto.builder()
+                                                .id(4L)
+                                                .title("HBO Max Horror Movie")
+                                                .voteAverage(7.6)
+                                                .voteCount(400)
+                                                .popularity(88.0)
+                                                .releaseDate("2024-03-01")
+                                                .posterPath("/max.jpg")
+                                                .build()
+                                ))
+                                .build();
+                    };
                 });
 
         ResultsResponse response = searchService.searchStreamingsByCategories("Terror", "BR", "TODOS");
 
         assertEquals("Amazon Prime Video", response.bestStreaming());
         assertEquals("OR", response.operator());
-        assertEquals(2, response.results().size());
+        assertEquals(4, response.results().size());
         assertEquals("Amazon Prime Video", response.results().get(0).streaming());
         assertEquals(450, response.results().get(0).totalTitles());
         assertEquals("Netflix", response.results().get(1).streaming());
         assertEquals(320, response.results().get(1).totalTitles());
+        assertEquals("HBO Max", response.results().get(2).streaming());
+        assertEquals(260, response.results().get(2).totalTitles());
+        assertEquals("Disney+", response.results().get(3).streaming());
+        assertEquals(180, response.results().get(3).totalTitles());
 
         // Horror has no native TV genre ID on TMDB; should not call /discover/tv with a movie genre ID
         verify(tmdbClient, never()).discoverTv(any());
 
         ArgumentCaptor<TmdbDiscoverQueryParams> captor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
-        verify(tmdbClient, times(2)).discoverMovies(captor.capture());
+        verify(tmdbClient, times(4)).discoverMovies(captor.capture());
         assertTrue(captor.getAllValues().stream().allMatch(p -> "flatrate".equals(p.getWith_watch_monetization_types())));
         assertTrue(captor.getAllValues().stream().allMatch(p -> "27".equals(p.getWith_genres())));
     }
@@ -111,7 +151,7 @@ class SearchServiceTest {
 
         ResultsResponse response = searchService.searchStreamingsByCategories("Documentário,Ação", "BR", "TODOS");
 
-        assertEquals(2, response.results().size());
+        assertEquals(4, response.results().size());
         assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 150));
     }
 
@@ -130,11 +170,11 @@ class SearchServiceTest {
         assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 140));
 
         ArgumentCaptor<TmdbDiscoverQueryParams> movieCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
-        verify(tmdbClient, times(2)).discoverMovies(movieCaptor.capture());
+        verify(tmdbClient, times(4)).discoverMovies(movieCaptor.capture());
         assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "27|878".equals(p.getWith_genres())));
 
         ArgumentCaptor<TmdbDiscoverQueryParams> tvCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
-        verify(tmdbClient, times(2)).discoverTv(tvCaptor.capture());
+        verify(tmdbClient, times(4)).discoverTv(tvCaptor.capture());
         assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "10765".equals(p.getWith_genres())));
     }
 
@@ -150,7 +190,7 @@ class SearchServiceTest {
         assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 25));
 
         ArgumentCaptor<TmdbDiscoverQueryParams> movieCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
-        verify(tmdbClient, times(2)).discoverMovies(movieCaptor.capture());
+        verify(tmdbClient, times(4)).discoverMovies(movieCaptor.capture());
         assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "27,878".equals(p.getWith_genres())));
 
         // HORROR has no native TV genre on TMDB, so AND mode must not query /discover/tv only with Sci-Fi
@@ -172,11 +212,11 @@ class SearchServiceTest {
         assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 42));
 
         ArgumentCaptor<TmdbDiscoverQueryParams> movieCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
-        verify(tmdbClient, times(2)).discoverMovies(movieCaptor.capture());
+        verify(tmdbClient, times(4)).discoverMovies(movieCaptor.capture());
         assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "28,18".equals(p.getWith_genres())));
 
         ArgumentCaptor<TmdbDiscoverQueryParams> tvCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
-        verify(tmdbClient, times(2)).discoverTv(tvCaptor.capture());
+        verify(tmdbClient, times(4)).discoverTv(tvCaptor.capture());
         assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "10759,18".equals(p.getWith_genres())));
     }
 
@@ -201,17 +241,20 @@ class SearchServiceTest {
             if ("8|1796".equals(params.getWith_watch_providers())) {
                 throw new RuntimeException("Simulated timeout");
             }
-            return TmdbDiscoverResponse.builder().totalResults(200).results(List.of()).build();
+            if ("119".equals(params.getWith_watch_providers())) {
+                return TmdbDiscoverResponse.builder().totalResults(200).results(List.of()).build();
+            }
+            return TmdbDiscoverResponse.builder().totalResults(150).results(List.of()).build();
         });
 
         ResultsResponse response = searchService.searchStreamingsByCategories("HORROR", "BR", "MOVIE");
 
         assertEquals("Amazon Prime Video", response.bestStreaming());
         ItemResponse first = response.results().get(0);
-        ItemResponse second = response.results().get(1);
+        ItemResponse last = response.results().get(3);
         assertNull(first.error());
-        assertEquals("Netflix", second.streaming());
-        assertEquals("Simulated timeout", second.error());
+        assertEquals("Netflix", last.streaming());
+        assertEquals("Simulated timeout", last.error());
     }
 
     @Test
