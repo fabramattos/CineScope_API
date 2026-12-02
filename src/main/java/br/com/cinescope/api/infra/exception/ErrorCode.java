@@ -48,6 +48,16 @@ public enum ErrorCode {
             HttpStatus.BAD_REQUEST,
             "Parameter 'operador' has an invalid value!"
     ),
+    INVALID_SORT_PARAMETER(
+            "CS_009",
+            HttpStatus.BAD_REQUEST,
+            "Parameter 'ordenacao' has an invalid value!"
+    ),
+    INVALID_YEAR_PARAMETER(
+            "CS_010",
+            HttpStatus.BAD_REQUEST,
+            "Parameters 'anoInicio' and 'anoFim' must define a valid year range!"
+    ),
     INTERNAL_SERVER_ERROR(
             "CS_999",
             HttpStatus.INTERNAL_SERVER_ERROR,

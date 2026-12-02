@@ -2,6 +2,7 @@ package br.com.cinescope.api.dto.request;
 
 import br.com.cinescope.api.entity.CategoryOperator;
 import br.com.cinescope.api.entity.MediaType;
+import br.com.cinescope.api.entity.SortOption;
 import br.com.cinescope.api.entity.VideoCategory;
 import lombok.Getter;
 import lombok.ToString;
@@ -23,9 +24,12 @@ public class SearchRequestParams {
     private final SearchRegion region;
     private final MediaType mediaType;
     private final CategoryOperator operator;
+    private final SortOption sortBy;
+    private final Integer yearFrom;
+    private final Integer yearTo;
 
     public SearchRequestParams(List<VideoCategory> categories, SearchRegion region, MediaType mediaType) {
-        this(categories, region, mediaType, CategoryOperator.OR);
+        this(categories, region, mediaType, CategoryOperator.OR, SortOption.POPULARIDADE, null, null);
     }
 
     public SearchRequestParams(
@@ -34,11 +38,26 @@ public class SearchRequestParams {
             MediaType mediaType,
             CategoryOperator operator
     ) {
+        this(categories, region, mediaType, operator, SortOption.POPULARIDADE, null, null);
+    }
+
+    public SearchRequestParams(
+            List<VideoCategory> categories,
+            SearchRegion region,
+            MediaType mediaType,
+            CategoryOperator operator,
+            SortOption sortBy,
+            Integer yearFrom,
+            Integer yearTo
+    ) {
         this.id = generateId();
         this.categories = categories;
         this.region = region;
         this.mediaType = mediaType;
         this.operator = operator != null ? operator : CategoryOperator.OR;
+        this.sortBy = sortBy != null ? sortBy : SortOption.POPULARIDADE;
+        this.yearFrom = yearFrom;
+        this.yearTo = yearTo;
     }
 
     public String buildCacheKey() {
@@ -48,7 +67,18 @@ public class SearchRequestParams {
                 .sorted(Comparator.naturalOrder())
                 .collect(Collectors.joining("_"));
 
-        return "%s:%s:%s:%s".formatted(region.getValue(), mediaType.name(), operator.name(), sortedCategories);
+        String fromPart = yearFrom != null ? String.valueOf(yearFrom) : "ALL";
+        String toPart = yearTo != null ? String.valueOf(yearTo) : "ALL";
+
+        return "%s:%s:%s:%s:%s:%s:%s".formatted(
+                region.getValue(),
+                mediaType.name(),
+                operator.name(),
+                sortBy.name(),
+                fromPart,
+                toPart,
+                sortedCategories
+        );
     }
 
     private static int generateId() {

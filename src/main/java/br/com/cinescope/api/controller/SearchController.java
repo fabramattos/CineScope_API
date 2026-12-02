@@ -1,21 +1,22 @@
 package br.com.cinescope.api.controller;
 
+import br.com.cinescope.api.dto.request.SearchStreamingsRequest;
 import br.com.cinescope.api.dto.response.ApiErrorMessageResponse;
 import br.com.cinescope.api.dto.response.AvailableCategoryResponse;
 import br.com.cinescope.api.dto.response.ResultsResponse;
 import br.com.cinescope.api.service.SearchService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -51,39 +52,9 @@ public class SearchController {
     })
     @GetMapping("/streamings")
     public ResponseEntity<ResultsResponse> searchStreamings(
-            @Parameter(
-                    name = "categorias",
-                    description = "Categorias separadas por vírgula (aceita português com/sem acento ou código em inglês). Exemplos: `TERROR,SUSPENSE` ou `HORROR,THRILLER`",
-                    example = "TERROR,SUSPENSE",
-                    required = true
-            )
-            @RequestParam("categorias") String categories,
-
-            @Parameter(
-                    name = "regiao",
-                    description = "Código do país/mercado para consulta de disponibilidade",
-                    schema = @Schema(type = "string", allowableValues = {"BR", "US"}, defaultValue = "BR", example = "BR"),
-                    required = false
-            )
-            @RequestParam(name = "regiao", defaultValue = "BR") String region,
-
-            @Parameter(
-                    name = "tipo",
-                    description = "Tipo de mídia considerado na busca (aceita TODOS/ALL, FILME/MOVIE, SERIE/SERIES)",
-                    schema = @Schema(type = "string", allowableValues = {"TODOS", "FILME", "SERIE", "ALL", "MOVIE", "SERIES"}, defaultValue = "TODOS", example = "TODOS"),
-                    required = false
-            )
-            @RequestParam(name = "tipo", defaultValue = "TODOS") String mediaType,
-
-            @Parameter(
-                    name = "operador",
-                    description = "Operador lógico aplicado quando múltiplas categorias são informadas: OU/OR (qualquer categoria) ou E/AND (todas simultaneamente)",
-                    schema = @Schema(type = "string", allowableValues = {"OU", "OR", "E", "AND"}, defaultValue = "OU", example = "OU"),
-                    required = false
-            )
-            @RequestParam(name = "operador", defaultValue = "OU") String operator
+            @Valid @ParameterObject SearchStreamingsRequest request
     ) {
-        return ResponseEntity.ok(searchService.searchStreamingsByCategories(categories, region, mediaType, operator));
+        return ResponseEntity.ok(searchService.searchStreamings(request.toParams()));
     }
 
     @Operation(

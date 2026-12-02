@@ -1,11 +1,15 @@
 package br.com.cinescope.api.controller;
 
+import br.com.cinescope.api.dto.request.SearchRegion;
+import br.com.cinescope.api.dto.request.SearchRequestParams;
 import br.com.cinescope.api.dto.response.AvailableCategoryResponse;
 import br.com.cinescope.api.dto.response.ItemResponse;
 import br.com.cinescope.api.dto.response.ResultsResponse;
+import br.com.cinescope.api.entity.CategoryOperator;
+import br.com.cinescope.api.entity.MediaType;
+import br.com.cinescope.api.entity.SortOption;
+import br.com.cinescope.api.entity.VideoCategory;
 import br.com.cinescope.api.infra.exception.GlobalExceptionHandler;
-import br.com.cinescope.api.infra.exception.InvalidCategoryParameterException;
-import br.com.cinescope.api.infra.exception.InvalidOperatorParameterException;
 import br.com.cinescope.api.service.SearchService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,8 +18,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Year;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -38,6 +47,7 @@ class SearchControllerTest {
                 .operator("OR")
                 .region("BR")
                 .mediaType("ALL")
+                .sortBy("POPULARIDADE")
                 .bestStreaming("Netflix")
                 .results(List.of(
                         ItemResponse.builder()
@@ -50,36 +60,65 @@ class SearchControllerTest {
                 ))
                 .build();
 
-        when(searchService.searchStreamingsByCategories("TERROR", "BR", "TODOS", "OU"))
-                .thenReturn(mockResponse);
+        when(searchService.searchStreamings(any(SearchRequestParams.class))).thenReturn(mockResponse);
 
         mockMvc.perform(get("/v1/streamings").param("categorias", "TERROR"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.operator").value("OR"))
+                .andExpect(jsonPath("$.sortBy").value("POPULARIDADE"))
                 .andExpect(jsonPath("$.bestStreaming").value("Netflix"))
                 .andExpect(jsonPath("$.results[0].totalTitles").value(350));
+
+        verify(searchService).searchStreamings(argThat(params ->
+                params.getCategories().equals(List.of(VideoCategory.HORROR))
+                        && params.getRegion() == SearchRegion.BR
+                        && params.getMediaType() == MediaType.ALL
+                        && params.getOperator() == CategoryOperator.OR
+                        && params.getSortBy() == SortOption.POPULARIDADE
+                        && params.getYearFrom() == null
+                        && params.getYearTo() == null
+        ));
     }
 
     @Test
-    void shouldForwardOperadorParameterWhenProvided() throws Exception {
+    void shouldForwardOperadorOrdenacaoAndYearRangeParametersWhenProvided() throws Exception {
         ResultsResponse mockResponse = ResultsResponse.builder()
-                .categories(List.of("Terror", "Ficção Científica"))
+                .categories(List.of("Ação"))
                 .operator("AND")
                 .region("BR")
-                .mediaType("ALL")
+                .mediaType("MOVIE")
+                .sortBy("VOTOS")
+                .yearFrom(1980)
+                .yearTo(1989)
                 .bestStreaming("Amazon Prime Video")
                 .results(List.of())
                 .build();
 
-        when(searchService.searchStreamingsByCategories("TERROR,FICCAO_CIENTIFICA", "BR", "TODOS", "E"))
-                .thenReturn(mockResponse);
+        when(searchService.searchStreamings(any(SearchRequestParams.class))).thenReturn(mockResponse);
 
         mockMvc.perform(get("/v1/streamings")
-                        .param("categorias", "TERROR,FICCAO_CIENTIFICA")
-                        .param("operador", "E"))
+                        .param("categorias", "ACTION")
+                        .param("tipo", "FILME")
+                        .param("operador", "E")
+                        .param("ordenacao", "VOTOS")
+                        .param("anoInicio", "1980")
+                        .param("anoFim", "1989"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.operator").value("AND"))
+                .andExpect(jsonPath("$.sortBy").value("VOTOS"))
+                .andExpect(jsonPath("$.yearFrom").value(1980))
+                .andExpect(jsonPath("$.yearTo").value(1989))
                 .andExpect(jsonPath("$.bestStreaming").value("Amazon Prime Video"));
+
+        verify(searchService).searchStreamings(argThat(params ->
+                params.getCategories().equals(List.of(VideoCategory.ACTION))
+                        && params.getRegion() == SearchRegion.BR
+                        && params.getMediaType() == MediaType.MOVIE
+                        && params.getOperator() == CategoryOperator.AND
+                        && params.getSortBy() == SortOption.VOTOS
+                        && Integer.valueOf(1980).equals(params.getYearFrom())
+                        && Integer.valueOf(1989).equals(params.getYearTo())
+        ));
     }
 
     @Test
@@ -87,28 +126,105 @@ class SearchControllerTest {
         mockMvc.perform(get("/v1/streamings"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("CS_004"));
+
+        verifyNoInteractions(searchService);
+    }
+
+    @Test
+    void shouldReturn400WithErrorCodeWhenCategoryIsBlank() throws Exception {
+        mockMvc.perform(get("/v1/streamings").param("categorias", "   "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("CS_001"));
+
+        verifyNoInteractions(searchService);
     }
 
     @Test
     void shouldReturn400WithErrorCodeWhenCategoryIsInvalid() throws Exception {
-        when(searchService.searchStreamingsByCategories("INVALID", "BR", "TODOS", "OU"))
-                .thenThrow(new InvalidCategoryParameterException("INVALID"));
-
         mockMvc.perform(get("/v1/streamings").param("categorias", "INVALID"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("CS_001"));
+
+        verifyNoInteractions(searchService);
     }
 
     @Test
     void shouldReturn400WithErrorCodeWhenOperatorIsInvalid() throws Exception {
-        when(searchService.searchStreamingsByCategories("TERROR", "BR", "TODOS", "XOR"))
-                .thenThrow(new InvalidOperatorParameterException());
-
         mockMvc.perform(get("/v1/streamings")
                         .param("categorias", "TERROR")
                         .param("operador", "XOR"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("CS_008"));
+
+        verifyNoInteractions(searchService);
+    }
+
+    @Test
+    void shouldReturn400WithErrorCodeWhenSortByIsInvalid() throws Exception {
+        mockMvc.perform(get("/v1/streamings")
+                        .param("categorias", "TERROR")
+                        .param("ordenacao", "ALEATORIO"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("CS_009"));
+
+        verifyNoInteractions(searchService);
+    }
+
+    @Test
+    void shouldReturn400WithErrorCodeWhenYearIsBelowMinimum() throws Exception {
+        mockMvc.perform(get("/v1/streamings")
+                        .param("categorias", "TERROR")
+                        .param("anoInicio", "1800"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("CS_010"));
+
+        verifyNoInteractions(searchService);
+    }
+
+    @Test
+    void shouldReturn400WithErrorCodeWhenYearExceedsCurrentHorizon() throws Exception {
+        int futureYear = Year.now().getValue() + 2;
+        mockMvc.perform(get("/v1/streamings")
+                        .param("categorias", "TERROR")
+                        .param("anoFim", String.valueOf(futureYear)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("CS_010"));
+
+        verifyNoInteractions(searchService);
+    }
+
+    @Test
+    void shouldReturn400WithErrorCodeWhenYearExceedsStaticMax() throws Exception {
+        mockMvc.perform(get("/v1/streamings")
+                        .param("categorias", "TERROR")
+                        .param("anoInicio", "2200"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("CS_010"));
+
+        verifyNoInteractions(searchService);
+    }
+
+    @Test
+    void shouldReturn400WithErrorCodeWhenYearRangeIsInvalid() throws Exception {
+        mockMvc.perform(get("/v1/streamings")
+                        .param("categorias", "TERROR")
+                        .param("anoInicio", "1990")
+                        .param("anoFim", "1980"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("CS_010"));
+
+        verifyNoInteractions(searchService);
+    }
+
+    @Test
+    void shouldReturn400WithErrorCodeWhenYearIsNotAnInteger() throws Exception {
+        mockMvc.perform(get("/v1/streamings")
+                        .param("categorias", "TERROR")
+                        .param("anoInicio", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("CS_010"));
+
+        verifyNoInteractions(searchService);
     }
 
     @Test

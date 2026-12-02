@@ -52,6 +52,9 @@ public class StreamingSearchExecutor {
                 .operator(requestParams.getOperator().name())
                 .region(requestParams.getRegion().getValue())
                 .mediaType(requestParams.getMediaType().name())
+                .sortBy(requestParams.getSortBy().name())
+                .yearFrom(requestParams.getYearFrom())
+                .yearTo(requestParams.getYearTo())
                 .bestStreaming(bestStreaming)
                 .results(sortedResults)
                 .build();

@@ -10,6 +10,7 @@ import br.com.cinescope.api.dto.response.ItemResponse;
 import br.com.cinescope.api.dto.response.TitleHighlightResponse;
 import br.com.cinescope.api.entity.CategoryOperator;
 import br.com.cinescope.api.entity.MediaType;
+import br.com.cinescope.api.entity.SortOption;
 import br.com.cinescope.api.entity.StreamingPlatform;
 import br.com.cinescope.api.entity.VideoCategory;
 import br.com.cinescope.api.infra.log.Logs;
@@ -28,7 +29,9 @@ import java.util.stream.Collectors;
 public abstract class AbstractTmdbStreamingService implements VideoStreamingCommand {
 
     private static final String TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p/w500";
+    private static final String TMDB_WEB_BASE_URL = "https://www.themoviedb.org";
     private static final int MAX_HIGHLIGHTS = 5;
+    private static final int BEST_RATED_MIN_VOTES = 150;
 
     private final TmdbClient tmdbClient;
 
@@ -50,7 +53,7 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
                 String movieGenres = buildMovieGenres(requestParams.getCategories(), requestParams.getOperator());
                 if (!movieGenres.isBlank()) {
                     TmdbDiscoverResponse moviesResponse = tmdbClient.discoverMovies(
-                            buildQuery(platform, requestParams.getRegion(), movieGenres, language)
+                            buildMovieQuery(platform, requestParams, movieGenres, language)
                     );
                     if (moviesResponse != null) {
                         totalTitles += safeInt(moviesResponse.getTotalResults());
@@ -63,7 +66,7 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
                 String tvGenres = buildTvGenres(requestParams.getCategories(), requestParams.getOperator());
                 if (!tvGenres.isBlank()) {
                     TmdbDiscoverResponse tvResponse = tmdbClient.discoverTv(
-                            buildQuery(platform, requestParams.getRegion(), tvGenres, language)
+                            buildTvQuery(platform, requestParams, tvGenres, language)
                     );
                     if (tvResponse != null) {
                         totalTitles += safeInt(tvResponse.getTotalResults());
@@ -73,14 +76,14 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
             }
 
             List<TitleHighlightResponse> topHighlights = accumulatedHighlights.stream()
-                    .sorted(Comparator.comparing(
-                            TitleHighlightResponse::popularity,
-                            Comparator.nullsLast(Comparator.reverseOrder())
-                    ))
+                    .sorted(buildHighlightComparator(requestParams.getSortBy()))
                     .limit(MAX_HIGHLIGHTS)
                     .toList();
 
             Double averageRating = calculateAverageRating(accumulatedHighlights);
+            BigDecimal referencePrice = platform.getReferenceMonthlyPrice();
+            BigDecimal pricePerTitle = calculatePricePerTitle(referencePrice, totalTitles);
+            TitleHighlightResponse bestRatedHighlight = findBestRatedHighlight(accumulatedHighlights);
 
             return ItemResponse.builder()
                     .streaming(platform.getName())
@@ -88,7 +91,9 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
                     .queriedCategories(categoryNames)
                     .totalTitles(totalTitles)
                     .averageTopTitlesRating(averageRating)
-                    .referenceMonthlyPrice(platform.getReferenceMonthlyPrice())
+                    .referenceMonthlyPrice(referencePrice)
+                    .pricePerTitle(pricePerTitle)
+                    .bestRatedHighlight(bestRatedHighlight)
                     .highlights(topHighlights)
                     .build();
 
@@ -98,27 +103,81 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
                     .streaming(platform.getName())
                     .monetizationModel(platform.getMonetizationModel())
                     .queriedCategories(categoryNames)
+                    .referenceMonthlyPrice(platform.getReferenceMonthlyPrice())
                     .error(ex.getMessage())
                     .build();
         }
     }
 
-    private TmdbDiscoverQueryParams buildQuery(
+    private TmdbDiscoverQueryParams buildMovieQuery(
             StreamingPlatform platform,
-            SearchRegion region,
+            SearchRequestParams requestParams,
             String genreIds,
             String language
     ) {
         return TmdbDiscoverQueryParams.builder()
-                .watch_region(region.getValue())
+                .watch_region(requestParams.getRegion().getValue())
                 .with_watch_providers(platform.getTmdbProviderIds())
                 .with_watch_monetization_types(platform.getMonetizationModel())
                 .with_genres(genreIds)
-                .sort_by("popularity.desc")
+                .sort_by(requestParams.getSortBy().getMovieSortBy())
+                .voteCountGte(requestParams.getSortBy().getMinVoteCount())
+                .primaryReleaseDateGte(formatStartDate(requestParams.getYearFrom()))
+                .primaryReleaseDateLte(formatEndDate(requestParams.getYearTo()))
                 .language(language)
                 .page(1)
                 .include_adult(false)
                 .build();
+    }
+
+    private TmdbDiscoverQueryParams buildTvQuery(
+            StreamingPlatform platform,
+            SearchRequestParams requestParams,
+            String genreIds,
+            String language
+    ) {
+        return TmdbDiscoverQueryParams.builder()
+                .watch_region(requestParams.getRegion().getValue())
+                .with_watch_providers(platform.getTmdbProviderIds())
+                .with_watch_monetization_types(platform.getMonetizationModel())
+                .with_genres(genreIds)
+                .sort_by(requestParams.getSortBy().getTvSortBy())
+                .voteCountGte(requestParams.getSortBy().getMinVoteCount())
+                .firstAirDateGte(formatStartDate(requestParams.getYearFrom()))
+                .firstAirDateLte(formatEndDate(requestParams.getYearTo()))
+                .language(language)
+                .page(1)
+                .include_adult(false)
+                .build();
+    }
+
+    private String formatStartDate(Integer yearFrom) {
+        return yearFrom != null ? "%d-01-01".formatted(yearFrom) : null;
+    }
+
+    private String formatEndDate(Integer yearTo) {
+        return yearTo != null ? "%d-12-31".formatted(yearTo) : null;
+    }
+
+    private Comparator<TitleHighlightResponse> buildHighlightComparator(SortOption sortBy) {
+        return switch (sortBy) {
+            case NOTA -> Comparator
+                    .comparing(TitleHighlightResponse::averageRating, Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparing(TitleHighlightResponse::totalVotes, Comparator.nullsLast(Comparator.reverseOrder()));
+            case VOTOS -> Comparator
+                    .comparing(TitleHighlightResponse::totalVotes, Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparing(TitleHighlightResponse::averageRating, Comparator.nullsLast(Comparator.reverseOrder()));
+            case RECENTES -> Comparator
+                    .comparing(
+                            (TitleHighlightResponse title) -> (title.releaseDate() == null || title.releaseDate().isBlank())
+                                    ? null
+                                    : title.releaseDate(),
+                            Comparator.nullsLast(Comparator.reverseOrder())
+                    )
+                    .thenComparing(TitleHighlightResponse::popularity, Comparator.nullsLast(Comparator.reverseOrder()));
+            case POPULARIDADE -> Comparator
+                    .comparing(TitleHighlightResponse::popularity, Comparator.nullsLast(Comparator.reverseOrder()));
+        };
     }
 
     private boolean shouldQueryMovies(MediaType mediaType) {
@@ -164,15 +223,23 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
             return List.of();
         }
 
+        boolean isMovie = MediaType.MOVIE.name().equals(type);
+
         return items.stream()
                 .map(item -> {
-                    String title = MediaType.MOVIE.name().equals(type) ? item.getTitle() : item.getName();
-                    String releaseDate = MediaType.MOVIE.name().equals(type) ? item.getReleaseDate() : item.getFirstAirDate();
+                    Long tmdbId = item.getId();
+                    String tmdbUrl = tmdbId != null
+                            ? "%s/%s/%d".formatted(TMDB_WEB_BASE_URL, isMovie ? "movie" : "tv", tmdbId)
+                            : null;
+                    String title = isMovie ? item.getTitle() : item.getName();
+                    String releaseDate = isMovie ? item.getReleaseDate() : item.getFirstAirDate();
                     String posterUrl = (item.getPosterPath() != null && !item.getPosterPath().isBlank())
                             ? TMDB_IMAGE_BASE_URL + item.getPosterPath()
                             : null;
 
                     return TitleHighlightResponse.builder()
+                            .tmdbId(tmdbId)
+                            .tmdbUrl(tmdbUrl)
                             .title(title)
                             .type(type)
                             .averageRating(item.getVoteAverage())
@@ -183,6 +250,35 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
                             .build();
                 })
                 .toList();
+    }
+
+    private TitleHighlightResponse findBestRatedHighlight(List<TitleHighlightResponse> titles) {
+        if (titles == null || titles.isEmpty()) {
+            return null;
+        }
+
+        Comparator<TitleHighlightResponse> ratingComparator = Comparator
+                .comparing(TitleHighlightResponse::averageRating, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(TitleHighlightResponse::totalVotes, Comparator.nullsLast(Comparator.reverseOrder()));
+
+        return titles.stream()
+                .filter(title -> title.totalVotes() != null && title.totalVotes() >= BEST_RATED_MIN_VOTES)
+                .filter(title -> title.averageRating() != null && title.averageRating() > 0.0)
+                .sorted(ratingComparator)
+                .findFirst()
+                .orElseGet(() -> titles.stream()
+                        .filter(title -> title.totalVotes() != null && title.totalVotes() > 0)
+                        .filter(title -> title.averageRating() != null && title.averageRating() > 0.0)
+                        .sorted(ratingComparator)
+                        .findFirst()
+                        .orElse(null));
+    }
+
+    private BigDecimal calculatePricePerTitle(BigDecimal referencePrice, int totalTitles) {
+        if (referencePrice == null || totalTitles <= 0) {
+            return null;
+        }
+        return referencePrice.divide(BigDecimal.valueOf(totalTitles), 4, RoundingMode.HALF_UP);
     }
 
     private Double calculateAverageRating(List<TitleHighlightResponse> titles) {

@@ -4,6 +4,9 @@ import br.com.cinescope.api.client.api.TmdbClient;
 import br.com.cinescope.api.entity.StreamingPlatform;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
 @Service
 public class MaxStreamingService extends AbstractTmdbStreamingService {
 
@@ -13,6 +16,8 @@ public class MaxStreamingService extends AbstractTmdbStreamingService {
             // 1899 = Max / HBO Max standalone subscription (excludes Amazon Prime Channel add-on 1825)
             .tmdbProviderIds("1899")
             .monetizationModel("flatrate")
+            .referenceMonthlyPrice(new BigDecimal("44.90"))
+            .lastPriceUpdate(LocalDate.of(2026, 12, 2))
             .build();
 
     public MaxStreamingService(TmdbClient tmdbClient) {

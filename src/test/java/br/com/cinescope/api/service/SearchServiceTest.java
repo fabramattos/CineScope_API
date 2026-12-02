@@ -4,13 +4,9 @@ import br.com.cinescope.api.client.api.TmdbClient;
 import br.com.cinescope.api.client.dto.tmdb.TmdbDiscoverQueryParams;
 import br.com.cinescope.api.client.dto.tmdb.TmdbDiscoverResponse;
 import br.com.cinescope.api.client.dto.tmdb.TmdbTitleItemDto;
+import br.com.cinescope.api.dto.request.SearchStreamingsRequest;
 import br.com.cinescope.api.dto.response.ItemResponse;
 import br.com.cinescope.api.dto.response.ResultsResponse;
-import br.com.cinescope.api.infra.exception.ErrorCode;
-import br.com.cinescope.api.infra.exception.InvalidCategoryParameterException;
-import br.com.cinescope.api.infra.exception.InvalidMediaTypeParameterException;
-import br.com.cinescope.api.infra.exception.InvalidOperatorParameterException;
-import br.com.cinescope.api.infra.exception.InvalidRegionParameterException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +14,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -45,7 +42,7 @@ class SearchServiceTest {
     }
 
     @Test
-    void shouldCompareAndRankStreamingsByHorrorCategory() {
+    void shouldCompareAndRankStreamingsByHorrorCategoryWithPricingAndTmdbMetadata() {
         when(tmdbClient.discoverMovies(any(TmdbDiscoverQueryParams.class)))
                 .thenAnswer(invocation -> {
                     TmdbDiscoverQueryParams params = invocation.getArgument(0);
@@ -79,6 +76,15 @@ class SearchServiceTest {
                                                 .popularity(95.0)
                                                 .releaseDate("2023-10-31")
                                                 .posterPath("/prime.jpg")
+                                                .build(),
+                                        TmdbTitleItemDto.builder()
+                                                .id(22L)
+                                                .title("Prime Cult Classic")
+                                                .voteAverage(8.6)
+                                                .voteCount(400)
+                                                .popularity(40.0)
+                                                .releaseDate("1982-06-25")
+                                                .posterPath("/prime-classic.jpg")
                                                 .build()
                                 ))
                                 .build();
@@ -117,19 +123,42 @@ class SearchServiceTest {
                     };
                 });
 
-        ResultsResponse response = searchService.searchStreamingsByCategories("Terror", "BR", "TODOS");
+        ResultsResponse response = searchService.searchStreamings(
+                SearchStreamingsRequest.of("Terror", "BR", "TODOS").toParams()
+        );
 
         assertEquals("Amazon Prime Video", response.bestStreaming());
         assertEquals("OR", response.operator());
+        assertEquals("POPULARIDADE", response.sortBy());
+        assertNull(response.yearFrom());
+        assertNull(response.yearTo());
         assertEquals(4, response.results().size());
-        assertEquals("Amazon Prime Video", response.results().get(0).streaming());
-        assertEquals(450, response.results().get(0).totalTitles());
-        assertEquals("Netflix", response.results().get(1).streaming());
-        assertEquals(320, response.results().get(1).totalTitles());
-        assertEquals("HBO Max", response.results().get(2).streaming());
-        assertEquals(260, response.results().get(2).totalTitles());
-        assertEquals("Disney+", response.results().get(3).streaming());
-        assertEquals(180, response.results().get(3).totalTitles());
+
+        ItemResponse prime = response.results().get(0);
+        assertEquals("Amazon Prime Video", prime.streaming());
+        assertEquals(450, prime.totalTitles());
+        assertEquals(new BigDecimal("19.90"), prime.referenceMonthlyPrice());
+        assertEquals(new BigDecimal("0.0442"), prime.pricePerTitle());
+        assertNotNull(prime.bestRatedHighlight());
+        assertEquals(22L, prime.bestRatedHighlight().tmdbId());
+        assertEquals("https://www.themoviedb.org/movie/22", prime.bestRatedHighlight().tmdbUrl());
+        assertEquals(2L, prime.highlights().get(0).tmdbId());
+        assertEquals("https://www.themoviedb.org/movie/2", prime.highlights().get(0).tmdbUrl());
+
+        ItemResponse netflix = response.results().get(1);
+        assertEquals("Netflix", netflix.streaming());
+        assertEquals(320, netflix.totalTitles());
+        assertEquals(new BigDecimal("51.90"), netflix.referenceMonthlyPrice());
+
+        ItemResponse max = response.results().get(2);
+        assertEquals("HBO Max", max.streaming());
+        assertEquals(260, max.totalTitles());
+        assertEquals(new BigDecimal("44.90"), max.referenceMonthlyPrice());
+
+        ItemResponse disney = response.results().get(3);
+        assertEquals("Disney+", disney.streaming());
+        assertEquals(180, disney.totalTitles());
+        assertEquals(new BigDecimal("49.90"), disney.referenceMonthlyPrice());
 
         // Horror has no native TV genre ID on TMDB; should not call /discover/tv with a movie genre ID
         verify(tmdbClient, never()).discoverTv(any());
@@ -138,6 +167,8 @@ class SearchServiceTest {
         verify(tmdbClient, times(4)).discoverMovies(captor.capture());
         assertTrue(captor.getAllValues().stream().allMatch(p -> "flatrate".equals(p.getWith_watch_monetization_types())));
         assertTrue(captor.getAllValues().stream().allMatch(p -> "27".equals(p.getWith_genres())));
+        assertTrue(captor.getAllValues().stream().allMatch(p -> "popularity.desc".equals(p.getSort_by())));
+        assertTrue(captor.getAllValues().stream().allMatch(p -> p.getVoteCountGte() == null));
     }
 
     @Test
@@ -149,7 +180,9 @@ class SearchServiceTest {
                 TmdbDiscoverResponse.builder().totalResults(50).results(List.of()).build()
         );
 
-        ResultsResponse response = searchService.searchStreamingsByCategories("Documentário,Ação", "BR", "TODOS");
+        ResultsResponse response = searchService.searchStreamings(
+                SearchStreamingsRequest.of("Documentário,Ação", "BR", "TODOS").toParams()
+        );
 
         assertEquals(4, response.results().size());
         assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 150));
@@ -164,7 +197,9 @@ class SearchServiceTest {
                 TmdbDiscoverResponse.builder().totalResults(40).results(List.of()).build()
         );
 
-        ResultsResponse response = searchService.searchStreamingsByCategories("Ficção Científica,Terror", "BR", "TODOS", "OU");
+        ResultsResponse response = searchService.searchStreamings(
+                SearchStreamingsRequest.of("Ficção Científica,Terror", "BR", "TODOS", "OU").toParams()
+        );
 
         assertEquals("OR", response.operator());
         assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 140));
@@ -184,7 +219,9 @@ class SearchServiceTest {
                 TmdbDiscoverResponse.builder().totalResults(25).results(List.of()).build()
         );
 
-        ResultsResponse response = searchService.searchStreamingsByCategories("Ficção Científica,Terror", "BR", "TODOS", "E");
+        ResultsResponse response = searchService.searchStreamings(
+                SearchStreamingsRequest.of("Ficção Científica,Terror", "BR", "TODOS", "E").toParams()
+        );
 
         assertEquals("AND", response.operator());
         assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 25));
@@ -206,7 +243,9 @@ class SearchServiceTest {
                 TmdbDiscoverResponse.builder().totalResults(12).results(List.of()).build()
         );
 
-        ResultsResponse response = searchService.searchStreamingsByCategories("Ação,Drama", "BR", "TODOS", "AND");
+        ResultsResponse response = searchService.searchStreamings(
+                SearchStreamingsRequest.of("Ação,Drama", "BR", "TODOS", "AND").toParams()
+        );
 
         assertEquals("AND", response.operator());
         assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 42));
@@ -221,13 +260,111 @@ class SearchServiceTest {
     }
 
     @Test
+    void shouldApplySortByNotaWithVoteFloorAndYearRangeFilters() {
+        when(tmdbClient.discoverMovies(any())).thenReturn(
+                TmdbDiscoverResponse.builder().totalResults(48).results(List.of()).build()
+        );
+        when(tmdbClient.discoverTv(any())).thenReturn(
+                TmdbDiscoverResponse.builder().totalResults(12).results(List.of()).build()
+        );
+
+        ResultsResponse response = searchService.searchStreamings(
+                SearchStreamingsRequest.of("Ação", "BR", "TODOS", "OU", "NOTA", 1980, 1989).toParams()
+        );
+
+        assertEquals("NOTA", response.sortBy());
+        assertEquals(1980, response.yearFrom());
+        assertEquals(1989, response.yearTo());
+
+        ArgumentCaptor<TmdbDiscoverQueryParams> movieCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
+        verify(tmdbClient, times(4)).discoverMovies(movieCaptor.capture());
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "vote_average.desc".equals(p.getSort_by())));
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> Integer.valueOf(150).equals(p.getVoteCountGte())));
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "1980-01-01".equals(p.getPrimaryReleaseDateGte())));
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "1989-12-31".equals(p.getPrimaryReleaseDateLte())));
+
+        ArgumentCaptor<TmdbDiscoverQueryParams> tvCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
+        verify(tmdbClient, times(4)).discoverTv(tvCaptor.capture());
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "vote_average.desc".equals(p.getSort_by())));
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> Integer.valueOf(150).equals(p.getVoteCountGte())));
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "1980-01-01".equals(p.getFirstAirDateGte())));
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "1989-12-31".equals(p.getFirstAirDateLte())));
+    }
+
+    @Test
+    void shouldApplyRecentesSortAndSortMergedHighlightsByReleaseDateAndPopulateTvUrl() {
+        when(tmdbClient.discoverMovies(any())).thenReturn(
+                TmdbDiscoverResponse.builder()
+                        .totalResults(10)
+                        .results(List.of(
+                                TmdbTitleItemDto.builder()
+                                        .id(100L)
+                                        .title("Movie 2024")
+                                        .voteAverage(7.0)
+                                        .voteCount(50)
+                                        .popularity(80.0)
+                                        .releaseDate("2024-03-01")
+                                        .build()
+                        ))
+                        .build()
+        );
+        when(tmdbClient.discoverTv(any())).thenReturn(
+                TmdbDiscoverResponse.builder()
+                        .totalResults(10)
+                        .results(List.of(
+                                TmdbTitleItemDto.builder()
+                                        .id(200L)
+                                        .name("Series 2025")
+                                        .voteAverage(8.1)
+                                        .voteCount(90)
+                                        .popularity(40.0)
+                                        .firstAirDate("2025-02-15")
+                                        .build()
+                        ))
+                        .build()
+        );
+
+        ResultsResponse response = searchService.searchStreamings(
+                SearchStreamingsRequest.of("Ação", "BR", "TODOS", "OU", "RECENTES", 2020, null).toParams()
+        );
+
+        assertEquals("RECENTES", response.sortBy());
+        assertEquals(2020, response.yearFrom());
+        assertNull(response.yearTo());
+
+        ItemResponse firstStreaming = response.results().get(0);
+        assertEquals("Series 2025", firstStreaming.highlights().get(0).title());
+        assertEquals("https://www.themoviedb.org/tv/200", firstStreaming.highlights().get(0).tmdbUrl());
+        assertEquals("Movie 2024", firstStreaming.highlights().get(1).title());
+        assertEquals("https://www.themoviedb.org/movie/100", firstStreaming.highlights().get(1).tmdbUrl());
+
+        ArgumentCaptor<TmdbDiscoverQueryParams> movieCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
+        verify(tmdbClient, times(4)).discoverMovies(movieCaptor.capture());
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "primary_release_date.desc".equals(p.getSort_by())));
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> Integer.valueOf(10).equals(p.getVoteCountGte())));
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "2020-01-01".equals(p.getPrimaryReleaseDateGte())));
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> p.getPrimaryReleaseDateLte() == null));
+
+        ArgumentCaptor<TmdbDiscoverQueryParams> tvCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
+        verify(tmdbClient, times(4)).discoverTv(tvCaptor.capture());
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "first_air_date.desc".equals(p.getSort_by())));
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> Integer.valueOf(10).equals(p.getVoteCountGte())));
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "2020-01-01".equals(p.getFirstAirDateGte())));
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> p.getFirstAirDateLte() == null));
+    }
+
+    @Test
     void shouldNormalizeAndSortCategoriesRegardlessOfInputOrderOrLanguage() {
         when(tmdbClient.discoverMovies(any())).thenReturn(
                 TmdbDiscoverResponse.builder().totalResults(100).results(List.of()).build()
         );
 
-        ResultsResponse ptReverseOrder = searchService.searchStreamingsByCategories("SUSPENSE,TERROR", "BR", "TODOS");
-        ResultsResponse enNormalOrder = searchService.searchStreamingsByCategories("HORROR,THRILLER,HORROR", "BR", "ALL");
+        ResultsResponse ptReverseOrder = searchService.searchStreamings(
+                SearchStreamingsRequest.of("SUSPENSE,TERROR", "BR", "TODOS").toParams()
+        );
+        ResultsResponse enNormalOrder = searchService.searchStreamings(
+                SearchStreamingsRequest.of("HORROR,THRILLER,HORROR", "BR", "ALL").toParams()
+        );
 
         assertEquals(List.of("Terror", "Suspense"), ptReverseOrder.categories());
         assertEquals(ptReverseOrder.categories(), enNormalOrder.categories());
@@ -247,7 +384,9 @@ class SearchServiceTest {
             return TmdbDiscoverResponse.builder().totalResults(150).results(List.of()).build();
         });
 
-        ResultsResponse response = searchService.searchStreamingsByCategories("HORROR", "BR", "MOVIE");
+        ResultsResponse response = searchService.searchStreamings(
+                SearchStreamingsRequest.of("HORROR", "BR", "MOVIE").toParams()
+        );
 
         assertEquals("Amazon Prime Video", response.bestStreaming());
         ItemResponse first = response.results().get(0);
@@ -255,32 +394,5 @@ class SearchServiceTest {
         assertNull(first.error());
         assertEquals("Netflix", last.streaming());
         assertEquals("Simulated timeout", last.error());
-    }
-
-    @Test
-    void shouldThrowExceptionWhenParametersAreInvalid() {
-        InvalidCategoryParameterException catEx = assertThrows(
-                InvalidCategoryParameterException.class,
-                () -> searchService.searchStreamingsByCategories("INVALID", "BR", "ALL")
-        );
-        assertEquals(ErrorCode.INVALID_CATEGORY_PARAMETER, catEx.getErrorCode());
-
-        InvalidRegionParameterException regEx = assertThrows(
-                InvalidRegionParameterException.class,
-                () -> searchService.searchStreamingsByCategories("HORROR", "XX", "ALL")
-        );
-        assertEquals(ErrorCode.INVALID_REGION_PARAMETER, regEx.getErrorCode());
-
-        InvalidMediaTypeParameterException typeEx = assertThrows(
-                InvalidMediaTypeParameterException.class,
-                () -> searchService.searchStreamingsByCategories("HORROR", "BR", "PODCAST")
-        );
-        assertEquals(ErrorCode.INVALID_MEDIA_TYPE_PARAMETER, typeEx.getErrorCode());
-
-        InvalidOperatorParameterException opEx = assertThrows(
-                InvalidOperatorParameterException.class,
-                () -> searchService.searchStreamingsByCategories("HORROR", "BR", "ALL", "XOR")
-        );
-        assertEquals(ErrorCode.INVALID_OPERATOR_PARAMETER, opEx.getErrorCode());
     }
 }

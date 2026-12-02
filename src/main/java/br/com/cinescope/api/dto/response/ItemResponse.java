@@ -27,8 +27,14 @@ public record ItemResponse(
         @Schema(description = "Média das notas dos principais títulos populares na categoria", example = "7.14")
         Double averageTopTitlesRating,
 
-        @Schema(description = "Preço mensal de referência (reservado para futura persistência em banco próprio)", nullable = true)
+        @Schema(description = "Preço mensal de referência do plano padrão no Brasil (BRL)", example = "51.90", nullable = true)
         BigDecimal referenceMonthlyPrice,
+
+        @Schema(description = "Relação custo-benefício (preço mensal de referência dividido pela quantidade de títulos)", example = "0.4146", nullable = true)
+        BigDecimal pricePerTitle,
+
+        @Schema(description = "Título melhor avaliado encontrado no recorte da consulta", nullable = true)
+        TitleHighlightResponse bestRatedHighlight,
 
         @ArraySchema(schema = @Schema(implementation = TitleHighlightResponse.class))
         List<TitleHighlightResponse> highlights,

@@ -24,6 +24,15 @@ public record ResultsResponse(
         @Schema(description = "Tipo de mídia consultado", example = "ALL")
         String mediaType,
 
+        @Schema(description = "Critério de ordenação aplicado aos destaques", example = "POPULARIDADE")
+        String sortBy,
+
+        @Schema(description = "Ano inicial de lançamento aplicado no filtro", example = "1980", nullable = true)
+        Integer yearFrom,
+
+        @Schema(description = "Ano final de lançamento aplicado no filtro", example = "1989", nullable = true)
+        Integer yearTo,
+
         @Schema(description = "Streaming melhor ranqueado para o filtro informado", example = "Netflix")
         String bestStreaming,
 

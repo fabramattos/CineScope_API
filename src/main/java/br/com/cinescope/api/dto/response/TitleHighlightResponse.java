@@ -8,6 +8,12 @@ import lombok.Builder;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(description = "Título de destaque encontrado no catálogo do streaming para as categorias informadas")
 public record TitleHighlightResponse(
+        @Schema(description = "Identificador do título no TMDB", example = "105")
+        Long tmdbId,
+
+        @Schema(description = "URL oficial da página do título no TMDB", example = "https://www.themoviedb.org/movie/105")
+        String tmdbUrl,
+
         @Schema(description = "Nome do filme ou série", example = "Hereditário")
         String title,
 
