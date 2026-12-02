@@ -31,7 +31,7 @@ public class SearchController {
 
     @Operation(
             summary = "Comparar streamings por categorias",
-            description = "Consulta e ranqueia os streamings configurados (Netflix, Amazon Prime Video, Disney+ e HBO Max) com base nas categorias informadas (ex.: TERROR, DOCUMENTARIO, ACAO, AVENTURA ou códigos em inglês como HORROR, THRILLER)."
+            description = "Consulta e ranqueia os streamings configurados (Netflix, Amazon Prime Video, Disney+ e HBO Max) com base nas categorias informadas (ex.: HORROR, THRILLER, ACTION, DOCUMENTARY)."
     )
     @ApiResponses(value = {
             @ApiResponse(

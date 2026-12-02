@@ -1,6 +1,6 @@
 package br.com.cinescope.api.client.config;
 
-import br.com.cinescope.api.infra.exception.ErrorCode;
+import br.com.cinescope.api.infra.exception.ErrorCodes;
 import br.com.cinescope.api.infra.exception.ExternalCommunicationException;
 import feign.Response;
 import feign.RetryableException;
@@ -15,10 +15,7 @@ public class TmdbErrorDecoder implements ErrorDecoder {
         int status = response.status();
 
         if (status == 401 || status == 403) {
-            return new ExternalCommunicationException(
-                    ErrorCode.EXTERNAL_API_AUTH_ERROR,
-                    "TMDB API authentication failed (HTTP %d). Check TMDB_API_READ_TOKEN environment variable.".formatted(status)
-            );
+            return new ExternalCommunicationException(ErrorCodes.EXTERNAL_API_AUTH_ERROR, ErrorCodes.ARG_TMDB, status);
         }
 
         if (status == 429) {
@@ -43,8 +40,10 @@ public class TmdbErrorDecoder implements ErrorDecoder {
 
         if (status >= 400) {
             return new ExternalCommunicationException(
-                    ErrorCode.EXTERNAL_API_COMMUNICATION_ERROR,
-                    "TMDB request failed on '%s' (HTTP %d).".formatted(methodKey, status)
+                    ErrorCodes.EXTERNAL_API_COMMUNICATION_ERROR,
+                    ErrorCodes.ARG_TMDB,
+                    methodKey,
+                    status
             );
         }
 

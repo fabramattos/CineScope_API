@@ -2,43 +2,51 @@ package br.com.cinescope.api.infra.exception;
 
 import br.com.cinescope.api.dto.response.ApiErrorMessageResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.ResolvableType;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.annotation.BindParam;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.InvalidFormatException;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.RecordComponent;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
-import java.util.Set;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private static final Set<String> YEAR_FIELDS = Set.of(
-            "yearFrom", "yearTo", "anoInicio", "anoFim", "yearRangeValid", "yearWithinCurrentHorizon"
-    );
-
     @ExceptionHandler(CineScopeException.class)
     public ResponseEntity<ApiErrorMessageResponse> handleCineScopeException(CineScopeException ex) {
-        ErrorCode code = ex.getErrorCode();
-        log.warn("Business/integration error [{}]: {}", code.getCode(), ex.getMessage());
+        HttpStatus status = ex.getHttpStatus();
+        log.warn("Business/integration error [{}]: {}", status.value(), ex.getMessage());
 
-        return ResponseEntity
-                .status(code.getHttpStatus())
-                .body(ApiErrorMessageResponse.builder()
-                        .errorCode(code.getCode())
-                        .errorMessage(ex.getMessage())
-                        .timestamp(OffsetDateTime.now())
-                        .build());
+        return buildErrorResponse(status, ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorMessageResponse> handleValidationErrors(MethodArgumentNotValidException ex) {
-        FieldError fieldError = ex.getBindingResult().getFieldErrors().stream()
+        BindingResult bindingResult = ex.getBindingResult();
+        Class<?> targetClass = bindingResult.getTarget() != null
+                ? bindingResult.getTarget().getClass()
+                : ex.getParameter().getParameterType();
+
+        FieldError fieldError = bindingResult.getFieldErrors().stream()
                 .min(Comparator
                         .comparing((FieldError err) -> isCrossFieldYearConstraint(err.getField()))
                         .thenComparing(err -> !"NotNull".equals(err.getCode()))
@@ -46,46 +54,65 @@ public class GlobalExceptionHandler {
                         .thenComparing(err -> err.getCode() != null ? err.getCode() : ""))
                 .orElse(null);
 
-        ErrorCode code = resolveErrorCode(fieldError);
-        String message = resolveErrorMessage(fieldError, code);
+        String message = resolveValidationMessage(fieldError, bindingResult, targetClass);
 
-        log.warn("Request validation error [{}]: {}", code.getCode(), message);
-
-        return ResponseEntity
-                .status(code.getHttpStatus())
-                .body(ApiErrorMessageResponse.builder()
-                        .errorCode(code.getCode())
-                        .errorMessage(message)
-                        .timestamp(OffsetDateTime.now())
-                        .build());
+        log.warn("Request validation error [{}]: {}", HttpStatus.BAD_REQUEST.value(), message);
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, message);
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ApiErrorMessageResponse> handleMissingParams(MissingServletRequestParameterException ex) {
-        ErrorCode code = ErrorCode.MISSING_REQUIRED_PARAMETER;
-        String message = "Required parameter '%s' was not provided!".formatted(ex.getParameterName());
-
-        return ResponseEntity
-                .status(code.getHttpStatus())
-                .body(ApiErrorMessageResponse.builder()
-                        .errorCode(code.getCode())
-                        .errorMessage(message)
-                        .timestamp(OffsetDateTime.now())
-                        .build());
+        String message = ErrorCodes.MISSING_PARAMETER.formatted(ex.getParameterName());
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, message);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiErrorMessageResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-        String paramName = ex.getName();
-        ErrorCode code = ("anoInicio".equals(paramName) || "anoFim".equals(paramName))
-                ? ErrorCode.INVALID_YEAR_PARAMETER
-                : ErrorCode.MISSING_REQUIRED_PARAMETER;
-        String message = "Parameter '%s' has an invalid format!".formatted(paramName);
+        Class<?> requiredType = ex.getRequiredType();
+        String message = (requiredType != null && requiredType.isEnum())
+                ? buildInvalidEnumMessage(ex.getName(), ex.getValue(), requiredType)
+                : ErrorCodes.INVALID_FORMAT.formatted(ex.getName());
 
+        log.warn("Parameter type mismatch [{}]: {}", HttpStatus.BAD_REQUEST.value(), message);
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorMessageResponse> handleUnreadableMessage(HttpMessageNotReadableException ex) {
+        CineScopeException cineScopeEx = findCause(ex, CineScopeException.class);
+        if (cineScopeEx != null) {
+            return handleCineScopeException(cineScopeEx);
+        }
+
+        InvalidFormatException invalidFormatEx = findCause(ex, InvalidFormatException.class);
+        if (invalidFormatEx != null
+                && invalidFormatEx.getTargetType() != null
+                && invalidFormatEx.getTargetType().isEnum()) {
+            String fieldName = extractJsonFieldPath(invalidFormatEx);
+            String message = buildInvalidEnumMessage(
+                    fieldName,
+                    invalidFormatEx.getValue(),
+                    invalidFormatEx.getTargetType()
+            );
+            log.warn("JSON enum deserialization error [{}]: {}", HttpStatus.BAD_REQUEST.value(), message);
+            return buildErrorResponse(HttpStatus.BAD_REQUEST, message);
+        }
+
+        log.warn("Malformed request body [{}]: {}", HttpStatus.BAD_REQUEST.value(), ex.getMessage());
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, ErrorCodes.MSG_MALFORMED_REQUEST_BODY);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiErrorMessageResponse> handleGenericException(Exception ex) {
+        log.error("Unhandled exception in CineScope API [{}]", HttpStatus.INTERNAL_SERVER_ERROR.value(), ex);
+        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCodes.MSG_INTERNAL_SERVER_ERROR);
+    }
+
+    private ResponseEntity<ApiErrorMessageResponse> buildErrorResponse(HttpStatus status, String message) {
         return ResponseEntity
-                .status(code.getHttpStatus())
+                .status(status)
                 .body(ApiErrorMessageResponse.builder()
-                        .errorCode(code.getCode())
+                        .status(status.value())
                         .errorMessage(message)
                         .timestamp(OffsetDateTime.now())
                         .build());
@@ -95,48 +122,128 @@ public class GlobalExceptionHandler {
         return "yearRangeValid".equals(field) || "yearWithinCurrentHorizon".equals(field);
     }
 
-    private ErrorCode resolveErrorCode(FieldError fieldError) {
+    private String resolveValidationMessage(
+            FieldError fieldError,
+            BindingResult bindingResult,
+            Class<?> targetClass
+    ) {
         if (fieldError == null) {
-            return ErrorCode.MISSING_REQUIRED_PARAMETER;
-        }
-        String field = fieldError.getField();
-        if ("categories".equals(field) || "categorias".equals(field)) {
-            return "NotNull".equals(fieldError.getCode())
-                    ? ErrorCode.MISSING_REQUIRED_PARAMETER
-                    : ErrorCode.INVALID_CATEGORY_PARAMETER;
-        }
-        if (YEAR_FIELDS.contains(field)) {
-            return ErrorCode.INVALID_YEAR_PARAMETER;
-        }
-        return ErrorCode.MISSING_REQUIRED_PARAMETER;
-    }
-
-    private String resolveErrorMessage(FieldError fieldError, ErrorCode code) {
-        if (fieldError == null) {
-            return code.getDefaultMessage();
+            return ErrorCodes.MSG_INVALID_PARAMETER;
         }
         if (fieldError.isBindingFailure()) {
-            String queryParam = switch (fieldError.getField()) {
-                case "yearFrom" -> "anoInicio";
-                case "yearTo" -> "anoFim";
-                default -> fieldError.getField();
-            };
-            return "Parameter '%s' must be a valid integer!".formatted(queryParam);
+            String paramName = resolveQueryParamName(targetClass, fieldError.getField());
+            Class<?> expectedType = resolveExpectedElementType(targetClass, fieldError.getField(), bindingResult);
+            if (expectedType != null && expectedType.isEnum()) {
+                return buildInvalidEnumMessage(paramName, fieldError.getRejectedValue(), expectedType);
+            }
+            if (expectedType != null && (Integer.class.equals(expectedType) || int.class.equals(expectedType))) {
+                return ErrorCodes.INVALID_INTEGER.formatted(paramName);
+            }
+            return ErrorCodes.INVALID_FIELD_VALUE.formatted(paramName);
         }
-        return fieldError.getDefaultMessage() != null ? fieldError.getDefaultMessage() : code.getDefaultMessage();
+        if (fieldError.getDefaultMessage() != null) {
+            return fieldError.getDefaultMessage();
+        }
+        return ("NotNull".equals(fieldError.getCode()) && !fieldError.getField().contains("["))
+                ? ErrorCodes.MSG_MISSING_REQUIRED_PARAMETER
+                : ErrorCodes.MSG_INVALID_PARAMETER;
     }
 
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiErrorMessageResponse> handleGenericException(Exception ex) {
-        ErrorCode code = ErrorCode.INTERNAL_SERVER_ERROR;
-        log.error("Unhandled exception in CineScope API [{}]", code.getCode(), ex);
+    private String resolveQueryParamName(Class<?> targetClass, String fieldName) {
+        if (targetClass == null) {
+            return fieldName;
+        }
+        if (targetClass.isRecord()) {
+            for (RecordComponent component : targetClass.getRecordComponents()) {
+                BindParam bindParam = component.getAnnotation(BindParam.class);
+                if (component.getName().equals(fieldName) && bindParam != null) {
+                    return bindParam.value();
+                }
+                if (bindParam != null && bindParam.value().equals(fieldName)) {
+                    return bindParam.value();
+                }
+            }
+        }
+        return fieldName;
+    }
 
-        return ResponseEntity
-                .status(code.getHttpStatus())
-                .body(ApiErrorMessageResponse.builder()
-                        .errorCode(code.getCode())
-                        .errorMessage(code.getDefaultMessage())
-                        .timestamp(OffsetDateTime.now())
-                        .build());
+    private Class<?> resolveExpectedElementType(Class<?> targetClass, String fieldName, BindingResult bindingResult) {
+        if (targetClass != null) {
+            if (targetClass.isRecord()) {
+                for (RecordComponent component : targetClass.getRecordComponents()) {
+                    BindParam bindParam = component.getAnnotation(BindParam.class);
+                    boolean matches = component.getName().equals(fieldName)
+                            || (bindParam != null && bindParam.value().equals(fieldName));
+                    if (matches) {
+                        return unwrapCollectionElementType(
+                                component.getType(),
+                                ResolvableType.forType(component.getGenericType())
+                        );
+                    }
+                }
+            }
+            for (Field field : targetClass.getDeclaredFields()) {
+                BindParam bindParam = field.getAnnotation(BindParam.class);
+                boolean matches = field.getName().equals(fieldName)
+                        || (bindParam != null && bindParam.value().equals(fieldName));
+                if (matches) {
+                    return unwrapCollectionElementType(
+                            field.getType(),
+                            ResolvableType.forField(field)
+                    );
+                }
+            }
+        }
+        return bindingResult.getFieldType(fieldName);
+    }
+
+    private Class<?> unwrapCollectionElementType(Class<?> rawType, ResolvableType resolvableType) {
+        if (Collection.class.isAssignableFrom(rawType)) {
+            Class<?> generic = resolvableType.asCollection().resolveGeneric(0);
+            if (generic != null) {
+                return generic;
+            }
+        }
+        return rawType;
+    }
+
+    private String buildInvalidEnumMessage(String fieldName, Object rejectedValue, Class<?> enumType) {
+        List<String> acceptedValues = Arrays.stream(enumType.getEnumConstants())
+                .map(constant -> ((Enum<?>) constant).name())
+                .toList();
+        return ErrorCodes.INVALID_ENUM_VALUE
+                .formatted(formatRejectedValue(rejectedValue), fieldName, acceptedValues);
+    }
+
+    private String formatRejectedValue(Object rejectedValue) {
+        if (rejectedValue == null) {
+            return "null";
+        }
+        if (rejectedValue instanceof String[] array) {
+            return String.join(",", array);
+        }
+        return Objects.toString(rejectedValue);
+    }
+
+    private String extractJsonFieldPath(InvalidFormatException ex) {
+        if (ex.getPath() == null || ex.getPath().isEmpty()) {
+            return ErrorCodes.ARG_REQUEST;
+        }
+        String path = ex.getPath().stream()
+                .map(JacksonException.Reference::getPropertyName)
+                .filter(Objects::nonNull)
+                .collect(Collectors.joining("."));
+        return path.isBlank() ? ErrorCodes.ARG_REQUEST : path;
+    }
+
+    private <T extends Throwable> T findCause(Throwable throwable, Class<T> targetType) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (targetType.isInstance(current)) {
+                return targetType.cast(current);
+            }
+            current = current.getCause();
+        }
+        return null;
     }
 }

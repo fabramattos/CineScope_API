@@ -4,8 +4,13 @@ import br.com.cinescope.api.client.api.TmdbClient;
 import br.com.cinescope.api.client.dto.tmdb.TmdbDiscoverQueryParams;
 import br.com.cinescope.api.client.dto.tmdb.TmdbDiscoverResponse;
 import br.com.cinescope.api.client.dto.tmdb.TmdbTitleItemDto;
+import br.com.cinescope.api.dto.request.SearchRegion;
 import br.com.cinescope.api.dto.request.SearchStreamingsRequest;
 import br.com.cinescope.api.dto.response.ResultsResponse;
+import br.com.cinescope.api.entity.CategoryOperator;
+import br.com.cinescope.api.entity.MediaType;
+import br.com.cinescope.api.entity.SortOption;
+import br.com.cinescope.api.entity.VideoCategory;
 import br.com.cinescope.api.infra.configuration.RedisCacheConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,10 +67,14 @@ class SearchCachingTest {
         );
 
         ResultsResponse firstCall = searchService.searchStreamings(
-                SearchStreamingsRequest.of("TERROR,SUSPENSE", "BR", "TODOS").toParams()
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.HORROR, VideoCategory.THRILLER), SearchRegion.BR, MediaType.ALL
+                ).toParams()
         );
         ResultsResponse secondCall = searchService.searchStreamings(
-                SearchStreamingsRequest.of("SUSPENSE,TERROR", "BR", "ALL", "OR").toParams()
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.THRILLER, VideoCategory.HORROR), SearchRegion.BR, MediaType.ALL, CategoryOperator.OR
+                ).toParams()
         );
 
         assertEquals(firstCall, secondCall);
@@ -82,10 +91,14 @@ class SearchCachingTest {
         );
 
         ResultsResponse orResponse = searchService.searchStreamings(
-                SearchStreamingsRequest.of("TERROR,SUSPENSE", "BR", "FILME", "OU").toParams()
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.HORROR, VideoCategory.THRILLER), SearchRegion.BR, MediaType.MOVIE, CategoryOperator.OR
+                ).toParams()
         );
         ResultsResponse andResponse = searchService.searchStreamings(
-                SearchStreamingsRequest.of("TERROR,SUSPENSE", "BR", "FILME", "E").toParams()
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.HORROR, VideoCategory.THRILLER), SearchRegion.BR, MediaType.MOVIE, CategoryOperator.AND
+                ).toParams()
         );
 
         assertEquals("OR", orResponse.operator());
@@ -104,10 +117,14 @@ class SearchCachingTest {
         );
 
         ResultsResponse eightiesVotes = searchService.searchStreamings(
-                SearchStreamingsRequest.of("ACAO", "BR", "FILME", "OU", "VOTOS", 1980, 1989).toParams()
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.ACTION), SearchRegion.BR, MediaType.MOVIE, CategoryOperator.OR, SortOption.VOTOS, 1980, 1989
+                ).toParams()
         );
         ResultsResponse ninetiesRating = searchService.searchStreamings(
-                SearchStreamingsRequest.of("ACAO", "BR", "FILME", "OU", "NOTA", 1990, 1999).toParams()
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.ACTION), SearchRegion.BR, MediaType.MOVIE, CategoryOperator.OR, SortOption.NOTA, 1990, 1999
+                ).toParams()
         );
 
         assertEquals("VOTOS", eightiesVotes.sortBy());
@@ -125,7 +142,7 @@ class SearchCachingTest {
                 .thenThrow(new RuntimeException("Temporary TMDB error"));
 
         ResultsResponse response = searchService.searchStreamings(
-                SearchStreamingsRequest.of("TERROR", "BR", "FILME").toParams()
+                SearchStreamingsRequest.of(List.of(VideoCategory.HORROR), SearchRegion.BR, MediaType.MOVIE).toParams()
         );
 
         assertTrue(response.hasErrors());

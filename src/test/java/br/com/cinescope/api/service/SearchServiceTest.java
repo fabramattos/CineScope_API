@@ -4,9 +4,14 @@ import br.com.cinescope.api.client.api.TmdbClient;
 import br.com.cinescope.api.client.dto.tmdb.TmdbDiscoverQueryParams;
 import br.com.cinescope.api.client.dto.tmdb.TmdbDiscoverResponse;
 import br.com.cinescope.api.client.dto.tmdb.TmdbTitleItemDto;
+import br.com.cinescope.api.dto.request.SearchRegion;
 import br.com.cinescope.api.dto.request.SearchStreamingsRequest;
 import br.com.cinescope.api.dto.response.ItemResponse;
 import br.com.cinescope.api.dto.response.ResultsResponse;
+import br.com.cinescope.api.entity.CategoryOperator;
+import br.com.cinescope.api.entity.MediaType;
+import br.com.cinescope.api.entity.SortOption;
+import br.com.cinescope.api.entity.VideoCategory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -124,7 +129,7 @@ class SearchServiceTest {
                 });
 
         ResultsResponse response = searchService.searchStreamings(
-                SearchStreamingsRequest.of("Terror", "BR", "TODOS").toParams()
+                SearchStreamingsRequest.of(List.of(VideoCategory.HORROR), SearchRegion.BR, MediaType.ALL).toParams()
         );
 
         assertEquals("Amazon Prime Video", response.bestStreaming());
@@ -181,7 +186,9 @@ class SearchServiceTest {
         );
 
         ResultsResponse response = searchService.searchStreamings(
-                SearchStreamingsRequest.of("Documentário,Ação", "BR", "TODOS").toParams()
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.DOCUMENTARY, VideoCategory.ACTION), SearchRegion.BR, MediaType.ALL
+                ).toParams()
         );
 
         assertEquals(4, response.results().size());
@@ -198,7 +205,12 @@ class SearchServiceTest {
         );
 
         ResultsResponse response = searchService.searchStreamings(
-                SearchStreamingsRequest.of("Ficção Científica,Terror", "BR", "TODOS", "OU").toParams()
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.SCIENCE_FICTION, VideoCategory.HORROR),
+                        SearchRegion.BR,
+                        MediaType.ALL,
+                        CategoryOperator.OR
+                ).toParams()
         );
 
         assertEquals("OR", response.operator());
@@ -220,7 +232,12 @@ class SearchServiceTest {
         );
 
         ResultsResponse response = searchService.searchStreamings(
-                SearchStreamingsRequest.of("Ficção Científica,Terror", "BR", "TODOS", "E").toParams()
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.SCIENCE_FICTION, VideoCategory.HORROR),
+                        SearchRegion.BR,
+                        MediaType.ALL,
+                        CategoryOperator.AND
+                ).toParams()
         );
 
         assertEquals("AND", response.operator());
@@ -244,7 +261,12 @@ class SearchServiceTest {
         );
 
         ResultsResponse response = searchService.searchStreamings(
-                SearchStreamingsRequest.of("Ação,Drama", "BR", "TODOS", "AND").toParams()
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.ACTION, VideoCategory.DRAMA),
+                        SearchRegion.BR,
+                        MediaType.ALL,
+                        CategoryOperator.AND
+                ).toParams()
         );
 
         assertEquals("AND", response.operator());
@@ -269,7 +291,15 @@ class SearchServiceTest {
         );
 
         ResultsResponse response = searchService.searchStreamings(
-                SearchStreamingsRequest.of("Ação", "BR", "TODOS", "OU", "NOTA", 1980, 1989).toParams()
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.ACTION),
+                        SearchRegion.BR,
+                        MediaType.ALL,
+                        CategoryOperator.OR,
+                        SortOption.NOTA,
+                        1980,
+                        1989
+                ).toParams()
         );
 
         assertEquals("NOTA", response.sortBy());
@@ -325,7 +355,15 @@ class SearchServiceTest {
         );
 
         ResultsResponse response = searchService.searchStreamings(
-                SearchStreamingsRequest.of("Ação", "BR", "TODOS", "OU", "RECENTES", 2020, null).toParams()
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.ACTION),
+                        SearchRegion.BR,
+                        MediaType.ALL,
+                        CategoryOperator.OR,
+                        SortOption.RECENTES,
+                        2020,
+                        null
+                ).toParams()
         );
 
         assertEquals("RECENTES", response.sortBy());
@@ -354,21 +392,23 @@ class SearchServiceTest {
     }
 
     @Test
-    void shouldNormalizeAndSortCategoriesRegardlessOfInputOrderOrLanguage() {
+    void shouldNormalizeAndSortCategoriesRegardlessOfInputOrderOrDuplicates() {
         when(tmdbClient.discoverMovies(any())).thenReturn(
                 TmdbDiscoverResponse.builder().totalResults(100).results(List.of()).build()
         );
 
-        ResultsResponse ptReverseOrder = searchService.searchStreamings(
-                SearchStreamingsRequest.of("SUSPENSE,TERROR", "BR", "TODOS").toParams()
+        ResultsResponse reverseOrder = searchService.searchStreamings(
+                SearchStreamingsRequest.of(List.of(VideoCategory.THRILLER, VideoCategory.HORROR), SearchRegion.BR, MediaType.ALL).toParams()
         );
-        ResultsResponse enNormalOrder = searchService.searchStreamings(
-                SearchStreamingsRequest.of("HORROR,THRILLER,HORROR", "BR", "ALL").toParams()
+        ResultsResponse normalOrderWithDuplicate = searchService.searchStreamings(
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.HORROR, VideoCategory.THRILLER, VideoCategory.HORROR), SearchRegion.BR, MediaType.ALL
+                ).toParams()
         );
 
-        assertEquals(List.of("Terror", "Suspense"), ptReverseOrder.categories());
-        assertEquals(ptReverseOrder.categories(), enNormalOrder.categories());
-        assertEquals("ALL", ptReverseOrder.mediaType());
+        assertEquals(List.of("Terror", "Suspense"), reverseOrder.categories());
+        assertEquals(reverseOrder.categories(), normalOrderWithDuplicate.categories());
+        assertEquals("ALL", reverseOrder.mediaType());
     }
 
     @Test
@@ -385,7 +425,7 @@ class SearchServiceTest {
         });
 
         ResultsResponse response = searchService.searchStreamings(
-                SearchStreamingsRequest.of("HORROR", "BR", "MOVIE").toParams()
+                SearchStreamingsRequest.of(List.of(VideoCategory.HORROR), SearchRegion.BR, MediaType.MOVIE).toParams()
         );
 
         assertEquals("Amazon Prime Video", response.bestStreaming());

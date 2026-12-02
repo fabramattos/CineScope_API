@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.Year;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
@@ -62,7 +63,7 @@ class SearchControllerTest {
 
         when(searchService.searchStreamings(any(SearchRequestParams.class))).thenReturn(mockResponse);
 
-        mockMvc.perform(get("/v1/streamings").param("categorias", "TERROR"))
+        mockMvc.perform(get("/v1/streamings").param("categorias", "HORROR"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.operator").value("OR"))
                 .andExpect(jsonPath("$.sortBy").value("POPULARIDADE"))
@@ -98,8 +99,8 @@ class SearchControllerTest {
 
         mockMvc.perform(get("/v1/streamings")
                         .param("categorias", "ACTION")
-                        .param("tipo", "FILME")
-                        .param("operador", "E")
+                        .param("tipo", "MOVIE")
+                        .param("operador", "AND")
                         .param("ordenacao", "VOTOS")
                         .param("anoInicio", "1980")
                         .param("anoFim", "1989"))
@@ -122,107 +123,126 @@ class SearchControllerTest {
     }
 
     @Test
-    void shouldReturn400WithErrorCodeWhenRequiredParameterIsMissing() throws Exception {
+    void shouldReturn400WhenRequiredParameterIsMissing() throws Exception {
         mockMvc.perform(get("/v1/streamings"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("CS_004"));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errorMessage", containsString("categorias")));
 
         verifyNoInteractions(searchService);
     }
 
     @Test
-    void shouldReturn400WithErrorCodeWhenCategoryIsBlank() throws Exception {
+    void shouldReturn400WhenCategoryIsBlank() throws Exception {
         mockMvc.perform(get("/v1/streamings").param("categorias", "   "))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("CS_001"));
+                .andExpect(jsonPath("$.status").value(400));
 
-        verifyNoInteractions(searchService);
-    }
-
-    @Test
-    void shouldReturn400WithErrorCodeWhenCategoryIsInvalid() throws Exception {
-        mockMvc.perform(get("/v1/streamings").param("categorias", "INVALID"))
+        mockMvc.perform(get("/v1/streamings").param("categorias", ""))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("CS_001"));
+                .andExpect(jsonPath("$.status").value(400));
+
+        mockMvc.perform(get("/v1/streamings").param("categorias", "HORROR, "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
 
         verifyNoInteractions(searchService);
     }
 
     @Test
-    void shouldReturn400WithErrorCodeWhenOperatorIsInvalid() throws Exception {
+    void shouldReturn400WithAcceptedValuesWhenCategoryIsInvalid() throws Exception {
+        mockMvc.perform(get("/v1/streamings").param("categorias", "HORROR,INVALID"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errorMessage", containsString("categorias")))
+                .andExpect(jsonPath("$.errorMessage", containsString("ACTION")))
+                .andExpect(jsonPath("$.errorMessage", containsString("HORROR")));
+
+        verifyNoInteractions(searchService);
+    }
+
+    @Test
+    void shouldReturn400WithAcceptedValuesWhenOperatorIsInvalid() throws Exception {
         mockMvc.perform(get("/v1/streamings")
-                        .param("categorias", "TERROR")
+                        .param("categorias", "HORROR")
                         .param("operador", "XOR"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("CS_008"));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errorMessage", containsString("XOR")))
+                .andExpect(jsonPath("$.errorMessage", containsString("operador")))
+                .andExpect(jsonPath("$.errorMessage", containsString("[OR, AND]")));
 
         verifyNoInteractions(searchService);
     }
 
     @Test
-    void shouldReturn400WithErrorCodeWhenSortByIsInvalid() throws Exception {
+    void shouldReturn400WithAcceptedValuesWhenSortByIsInvalid() throws Exception {
         mockMvc.perform(get("/v1/streamings")
-                        .param("categorias", "TERROR")
+                        .param("categorias", "HORROR")
                         .param("ordenacao", "ALEATORIO"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("CS_009"));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errorMessage", containsString("ALEATORIO")))
+                .andExpect(jsonPath("$.errorMessage", containsString("ordenacao")))
+                .andExpect(jsonPath("$.errorMessage", containsString("POPULARIDADE")));
 
         verifyNoInteractions(searchService);
     }
 
     @Test
-    void shouldReturn400WithErrorCodeWhenYearIsBelowMinimum() throws Exception {
+    void shouldReturn400WhenYearIsBelowMinimum() throws Exception {
         mockMvc.perform(get("/v1/streamings")
-                        .param("categorias", "TERROR")
+                        .param("categorias", "HORROR")
                         .param("anoInicio", "1800"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("CS_010"));
+                .andExpect(jsonPath("$.status").value(400));
 
         verifyNoInteractions(searchService);
     }
 
     @Test
-    void shouldReturn400WithErrorCodeWhenYearExceedsCurrentHorizon() throws Exception {
+    void shouldReturn400WhenYearExceedsCurrentHorizon() throws Exception {
         int futureYear = Year.now().getValue() + 2;
         mockMvc.perform(get("/v1/streamings")
-                        .param("categorias", "TERROR")
+                        .param("categorias", "HORROR")
                         .param("anoFim", String.valueOf(futureYear)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("CS_010"));
+                .andExpect(jsonPath("$.status").value(400));
 
         verifyNoInteractions(searchService);
     }
 
     @Test
-    void shouldReturn400WithErrorCodeWhenYearExceedsStaticMax() throws Exception {
+    void shouldReturn400WhenYearExceedsStaticMax() throws Exception {
         mockMvc.perform(get("/v1/streamings")
-                        .param("categorias", "TERROR")
+                        .param("categorias", "HORROR")
                         .param("anoInicio", "2200"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("CS_010"));
+                .andExpect(jsonPath("$.status").value(400));
 
         verifyNoInteractions(searchService);
     }
 
     @Test
-    void shouldReturn400WithErrorCodeWhenYearRangeIsInvalid() throws Exception {
+    void shouldReturn400WhenYearRangeIsInvalid() throws Exception {
         mockMvc.perform(get("/v1/streamings")
-                        .param("categorias", "TERROR")
+                        .param("categorias", "HORROR")
                         .param("anoInicio", "1990")
                         .param("anoFim", "1980"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("CS_010"));
+                .andExpect(jsonPath("$.status").value(400));
 
         verifyNoInteractions(searchService);
     }
 
     @Test
-    void shouldReturn400WithErrorCodeWhenYearIsNotAnInteger() throws Exception {
+    void shouldReturn400WhenYearIsNotAnInteger() throws Exception {
         mockMvc.perform(get("/v1/streamings")
-                        .param("categorias", "TERROR")
+                        .param("categorias", "HORROR")
                         .param("anoInicio", "abc"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("CS_010"));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errorMessage", containsString("anoInicio")));
 
         verifyNoInteractions(searchService);
     }
