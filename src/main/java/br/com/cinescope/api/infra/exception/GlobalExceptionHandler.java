@@ -8,12 +8,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.BindParam;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.InvalidFormatException;
 
@@ -100,6 +103,28 @@ public class GlobalExceptionHandler {
 
         log.warn("Malformed request body [{}]: {}", HttpStatus.BAD_REQUEST.value(), ex.getMessage());
         return buildErrorResponse(HttpStatus.BAD_REQUEST, ErrorCodes.MSG_MALFORMED_REQUEST_BODY);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiErrorMessageResponse> handleNoResourceFound(NoResourceFoundException ex) {
+        String path = "/" + ex.getResourcePath().replaceFirst("^/+", "");
+        String message = ErrorCodes.RESOURCE_NOT_FOUND.formatted(path);
+        log.warn("Resource not found [{}]: {}", HttpStatus.NOT_FOUND.value(), message);
+        return buildErrorResponse(HttpStatus.NOT_FOUND, message);
+    }
+
+    @ExceptionHandler(NoHandlerFoundException.class)
+    public ResponseEntity<ApiErrorMessageResponse> handleNoHandlerFound(NoHandlerFoundException ex) {
+        String message = ErrorCodes.RESOURCE_NOT_FOUND.formatted(ex.getRequestURL());
+        log.warn("Endpoint not found [{}]: {}", HttpStatus.NOT_FOUND.value(), message);
+        return buildErrorResponse(HttpStatus.NOT_FOUND, message);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiErrorMessageResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        String message = ErrorCodes.METHOD_NOT_ALLOWED.formatted(ex.getMethod());
+        log.warn("Method not allowed [{}]: {}", HttpStatus.METHOD_NOT_ALLOWED.value(), message);
+        return buildErrorResponse(HttpStatus.METHOD_NOT_ALLOWED, message);
     }
 
     @ExceptionHandler(Exception.class)

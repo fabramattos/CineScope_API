@@ -8,6 +8,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -39,5 +40,19 @@ class CineScopeApplicationTests {
                                 "anoInicio",
                                 "anoFim"
                         )));
+    }
+
+    @Test
+    void shouldForwardDefaultV3ApiDocsAliasToSwaggerJson() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl("/swagger.json"));
+    }
+
+    @Test
+    void shouldReturn404InsteadOf500WhenEndpointDoesNotExist() throws Exception {
+        mockMvc.perform(get("/v1/non-existent-endpoint"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
     }
 }

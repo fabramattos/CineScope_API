@@ -19,7 +19,7 @@ import java.time.Duration;
 public class RedisCacheConfig {
 
     public static final String STREAMING_SEARCH_CACHE = "streamingSearch";
-    private static final String CACHE_KEY_PREFIX = "cinescope:";
+    private static final String CACHE_KEY_PREFIX = "cinescope:v2:";
 
     @Bean
     public RedisCacheManagerBuilderCustomizer redisCacheManagerBuilderCustomizer(

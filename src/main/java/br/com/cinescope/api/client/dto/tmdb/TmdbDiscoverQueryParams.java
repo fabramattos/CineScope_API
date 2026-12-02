@@ -35,4 +35,29 @@ public class TmdbDiscoverQueryParams {
 
     @Param("first_air_date.lte")
     private String firstAirDateLte;
+
+    @Param("vote_count.gte")
+    public Integer getVoteCountGte() {
+        return voteCountGte;
+    }
+
+    @Param("primary_release_date.gte")
+    public String getPrimaryReleaseDateGte() {
+        return primaryReleaseDateGte;
+    }
+
+    @Param("primary_release_date.lte")
+    public String getPrimaryReleaseDateLte() {
+        return primaryReleaseDateLte;
+    }
+
+    @Param("first_air_date.gte")
+    public String getFirstAirDateGte() {
+        return firstAirDateGte;
+    }
+
+    @Param("first_air_date.lte")
+    public String getFirstAirDateLte() {
+        return firstAirDateLte;
+    }
 }

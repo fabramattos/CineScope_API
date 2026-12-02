@@ -31,7 +31,6 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
     private static final String TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p/w500";
     private static final String TMDB_WEB_BASE_URL = "https://www.themoviedb.org";
     private static final int MAX_HIGHLIGHTS = 5;
-    private static final int BEST_RATED_MIN_VOTES = 150;
 
     private final TmdbClient tmdbClient;
 
@@ -83,7 +82,11 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
             Double averageRating = calculateAverageRating(accumulatedHighlights);
             BigDecimal referencePrice = platform.getReferenceMonthlyPrice();
             BigDecimal pricePerTitle = calculatePricePerTitle(referencePrice, totalTitles);
-            TitleHighlightResponse bestRatedHighlight = findBestRatedHighlight(accumulatedHighlights);
+
+            TitleHighlightResponse bestRatedHighlight = findBestRatedHighlight(
+                    accumulatedHighlights,
+                    SortOption.NOTA.getMinVoteCount()
+            );
 
             return ItemResponse.builder()
                     .streaming(platform.getName())
@@ -252,7 +255,10 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
                 .toList();
     }
 
-    private TitleHighlightResponse findBestRatedHighlight(List<TitleHighlightResponse> titles) {
+    private TitleHighlightResponse findBestRatedHighlight(
+            List<TitleHighlightResponse> titles,
+            int preferredMinVotes
+    ) {
         if (titles == null || titles.isEmpty()) {
             return null;
         }
@@ -262,7 +268,7 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
                 .thenComparing(TitleHighlightResponse::totalVotes, Comparator.nullsLast(Comparator.reverseOrder()));
 
         return titles.stream()
-                .filter(title -> title.totalVotes() != null && title.totalVotes() >= BEST_RATED_MIN_VOTES)
+                .filter(title -> title.totalVotes() != null && title.totalVotes() >= preferredMinVotes)
                 .filter(title -> title.averageRating() != null && title.averageRating() > 0.0)
                 .sorted(ratingComparator)
                 .findFirst()

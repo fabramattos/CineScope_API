@@ -322,6 +322,46 @@ class SearchServiceTest {
     }
 
     @Test
+    void shouldApplyDefault150VoteFloorForNotaWithoutYearRangeFilters() {
+        when(tmdbClient.discoverMovies(any())).thenReturn(
+                TmdbDiscoverResponse.builder().totalResults(120).results(List.of()).build()
+        );
+        when(tmdbClient.discoverTv(any())).thenReturn(
+                TmdbDiscoverResponse.builder().totalResults(30).results(List.of()).build()
+        );
+
+        ResultsResponse response = searchService.searchStreamings(
+                SearchStreamingsRequest.of(
+                        List.of(VideoCategory.ACTION),
+                        SearchRegion.BR,
+                        MediaType.ALL,
+                        CategoryOperator.OR,
+                        SortOption.NOTA,
+                        null,
+                        null
+                ).toParams()
+        );
+
+        assertEquals("NOTA", response.sortBy());
+        assertNull(response.yearFrom());
+        assertNull(response.yearTo());
+
+        ArgumentCaptor<TmdbDiscoverQueryParams> movieCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
+        verify(tmdbClient, times(4)).discoverMovies(movieCaptor.capture());
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "vote_average.desc".equals(p.getSort_by())));
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> Integer.valueOf(150).equals(p.getVoteCountGte())));
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> p.getPrimaryReleaseDateGte() == null));
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> p.getPrimaryReleaseDateLte() == null));
+
+        ArgumentCaptor<TmdbDiscoverQueryParams> tvCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
+        verify(tmdbClient, times(4)).discoverTv(tvCaptor.capture());
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "vote_average.desc".equals(p.getSort_by())));
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> Integer.valueOf(150).equals(p.getVoteCountGte())));
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> p.getFirstAirDateGte() == null));
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> p.getFirstAirDateLte() == null));
+    }
+
+    @Test
     void shouldApplyRecentesSortAndSortMergedHighlightsByReleaseDateAndPopulateTvUrl() {
         when(tmdbClient.discoverMovies(any())).thenReturn(
                 TmdbDiscoverResponse.builder()

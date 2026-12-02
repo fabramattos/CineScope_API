@@ -19,6 +19,8 @@ public final class ErrorCodes {
     public static final String MISSING_PARAMETER = "Required parameter '%s' was not provided!";
     public static final String EXTERNAL_API_AUTH_ERROR = "%s API authentication failed (HTTP %d). Check TMDB_API_READ_TOKEN environment variable.";
     public static final String EXTERNAL_API_COMMUNICATION_ERROR = "%s request failed on '%s' (HTTP %d).";
+    public static final String RESOURCE_NOT_FOUND = "Resource '%s' was not found.";
+    public static final String METHOD_NOT_ALLOWED = "HTTP method '%s' is not supported for this endpoint.";
 
     // Reusable template arguments
     public static final String ARG_TMDB = "TMDB";

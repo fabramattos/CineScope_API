@@ -79,4 +79,12 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.status").value(502))
                 .andExpect(jsonPath("$.errorMessage", containsString("HTTP 401")));
     }
+
+    @Test
+    void shouldReturn405WhenHttpMethodIsNotSupported() throws Exception {
+        mockMvc.perform(post("/test/param-enum"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.errorMessage", containsString("POST")));
+    }
 }

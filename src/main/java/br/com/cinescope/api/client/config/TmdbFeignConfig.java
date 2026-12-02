@@ -1,10 +1,14 @@
 package br.com.cinescope.api.client.config;
 
 import feign.Logger;
+import feign.QueryMapEncoder;
 import feign.RequestInterceptor;
 import feign.Retryer;
 import feign.codec.ErrorDecoder;
+
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.openfeign.support.SpringFieldQueryMapEncoder;
 import org.springframework.context.annotation.Bean;
 
 import java.util.concurrent.TimeUnit;
@@ -18,10 +22,15 @@ public class TmdbFeignConfig {
     public RequestInterceptor tmdbAuthInterceptor(@Value("${secrets.tmdb_api.token:}") String bearerToken) {
         return requestTemplate -> {
             requestTemplate.header("Accept", "application/json");
-            if (bearerToken != null && !bearerToken.isBlank()) {
+            if (StringUtils.isNotBlank(bearerToken)) {
                 requestTemplate.header("Authorization", "Bearer " + bearerToken.trim());
             }
         };
+    }
+
+    @Bean
+    public QueryMapEncoder tmdbQueryMapEncoder() {
+        return new SpringFieldQueryMapEncoder();
     }
 
     @Bean
