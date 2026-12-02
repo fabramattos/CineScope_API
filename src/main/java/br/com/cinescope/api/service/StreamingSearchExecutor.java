@@ -6,6 +6,7 @@ import br.com.cinescope.api.dto.response.ResultsResponse;
 import br.com.cinescope.api.entity.VideoCategory;
 import br.com.cinescope.api.infra.configuration.RedisCacheConfig;
 import br.com.cinescope.api.infra.log.Logs;
+import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
@@ -15,13 +16,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 
 @Service
+@RequiredArgsConstructor
 public class StreamingSearchExecutor {
 
     private final List<VideoStreamingCommand> streamingCommands;
-
-    public StreamingSearchExecutor(List<VideoStreamingCommand> streamingCommands) {
-        this.streamingCommands = streamingCommands;
-    }
 
     @Cacheable(
             cacheNames = RedisCacheConfig.STREAMING_SEARCH_CACHE,

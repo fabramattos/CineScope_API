@@ -5,19 +5,17 @@ import br.com.cinescope.api.dto.response.AvailableCategoryResponse;
 import br.com.cinescope.api.dto.response.ResultsResponse;
 import br.com.cinescope.api.entity.VideoCategory;
 import br.com.cinescope.api.infra.log.Logs;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class SearchService {
 
     private final StreamingSearchExecutor streamingSearchExecutor;
-
-    public SearchService(StreamingSearchExecutor streamingSearchExecutor) {
-        this.streamingSearchExecutor = streamingSearchExecutor;
-    }
 
     public ResultsResponse searchStreamings(SearchRequestParams requestParams) {
         String cacheKey = requestParams.buildCacheKey();

@@ -1,15 +1,17 @@
 package br.com.cinescope.api.service;
 
-import br.com.cinescope.api.client.api.TmdbClient;
+import br.com.cinescope.api.dto.request.SearchRequestParams;
+import br.com.cinescope.api.dto.response.ItemResponse;
 import br.com.cinescope.api.entity.StreamingPlatform;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Service
-public class MaxStreamingService extends AbstractTmdbStreamingService {
+@RequiredArgsConstructor
+public class MaxStreamingService implements VideoStreamingCommand {
 
     private static final StreamingPlatform MAX = StreamingPlatform.builder()
             .code("MAX")
@@ -21,17 +23,15 @@ public class MaxStreamingService extends AbstractTmdbStreamingService {
             .lastPriceUpdate(LocalDate.of(2026, 12, 2))
             .build();
 
-    public MaxStreamingService(TmdbClient tmdbClient) {
-        super(tmdbClient);
-    }
-
-    @Autowired
-    public MaxStreamingService(TmdbClient tmdbClient, StreamingCatalogCountService catalogCountService) {
-        super(tmdbClient, catalogCountService);
-    }
+    private final TmdbCatalogSearchService catalogSearchService;
 
     @Override
     public StreamingPlatform getPlatform() {
         return MAX;
+    }
+
+    @Override
+    public ItemResponse searchByCategories(SearchRequestParams requestParams) {
+        return catalogSearchService.searchByCategories(MAX, requestParams);
     }
 }

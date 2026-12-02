@@ -14,6 +14,8 @@ import br.com.cinescope.api.entity.SortOption;
 import br.com.cinescope.api.entity.StreamingPlatform;
 import br.com.cinescope.api.entity.VideoCategory;
 import br.com.cinescope.api.infra.log.Logs;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -28,7 +30,9 @@ import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-public abstract class AbstractTmdbStreamingService implements VideoStreamingCommand {
+@Service
+@RequiredArgsConstructor
+public class TmdbCatalogSearchService {
 
     private static final String TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p/w500";
     private static final String TMDB_WEB_BASE_URL = "https://www.themoviedb.org";
@@ -37,19 +41,8 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
     private final TmdbClient tmdbClient;
     private final StreamingCatalogCountService catalogCountService;
 
-    protected AbstractTmdbStreamingService(TmdbClient tmdbClient) {
-        this(tmdbClient, new StreamingCatalogCountService(null));
-    }
-
-    protected AbstractTmdbStreamingService(TmdbClient tmdbClient, StreamingCatalogCountService catalogCountService) {
-        this.tmdbClient = tmdbClient;
-        this.catalogCountService = catalogCountService;
-    }
-
-    @Override
-    public ItemResponse searchByCategories(SearchRequestParams requestParams) {
-        StreamingPlatform platform = getPlatform();
-        Logs.info("ENTRY: %s/searchByCategories".formatted(getClass().getSimpleName()), requestParams.getId());
+    public ItemResponse searchByCategories(StreamingPlatform platform, SearchRequestParams requestParams) {
+        Logs.info("ENTRY: %s/searchByCategories".formatted(platform.getName()), requestParams.getId());
 
         List<String> categoryNames = requestParams.getCategories().stream()
                 .map(VideoCategory::getDisplayName)

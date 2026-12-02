@@ -1,15 +1,17 @@
 package br.com.cinescope.api.service;
 
-import br.com.cinescope.api.client.api.TmdbClient;
+import br.com.cinescope.api.dto.request.SearchRequestParams;
+import br.com.cinescope.api.dto.response.ItemResponse;
 import br.com.cinescope.api.entity.StreamingPlatform;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Service
-public class DisneyPlusStreamingService extends AbstractTmdbStreamingService {
+@RequiredArgsConstructor
+public class DisneyPlusStreamingService implements VideoStreamingCommand {
 
     private static final StreamingPlatform DISNEY_PLUS = StreamingPlatform.builder()
             .code("DISNEY_PLUS")
@@ -21,17 +23,15 @@ public class DisneyPlusStreamingService extends AbstractTmdbStreamingService {
             .lastPriceUpdate(LocalDate.of(2026, 12, 2))
             .build();
 
-    public DisneyPlusStreamingService(TmdbClient tmdbClient) {
-        super(tmdbClient);
-    }
-
-    @Autowired
-    public DisneyPlusStreamingService(TmdbClient tmdbClient, StreamingCatalogCountService catalogCountService) {
-        super(tmdbClient, catalogCountService);
-    }
+    private final TmdbCatalogSearchService catalogSearchService;
 
     @Override
     public StreamingPlatform getPlatform() {
         return DISNEY_PLUS;
+    }
+
+    @Override
+    public ItemResponse searchByCategories(SearchRequestParams requestParams) {
+        return catalogSearchService.searchByCategories(DISNEY_PLUS, requestParams);
     }
 }

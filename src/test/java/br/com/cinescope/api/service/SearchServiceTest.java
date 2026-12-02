@@ -36,10 +36,14 @@ class SearchServiceTest {
 
     @BeforeEach
     void setUp() {
-        NetflixStreamingService netflixService = new NetflixStreamingService(tmdbClient);
-        PrimeVideoStreamingService primeVideoService = new PrimeVideoStreamingService(tmdbClient);
-        DisneyPlusStreamingService disneyPlusService = new DisneyPlusStreamingService(tmdbClient);
-        MaxStreamingService maxService = new MaxStreamingService(tmdbClient);
+        TmdbCatalogSearchService catalogSearchService = new TmdbCatalogSearchService(
+                tmdbClient,
+                new StreamingCatalogCountService(null)
+        );
+        NetflixStreamingService netflixService = new NetflixStreamingService(catalogSearchService);
+        PrimeVideoStreamingService primeVideoService = new PrimeVideoStreamingService(catalogSearchService);
+        DisneyPlusStreamingService disneyPlusService = new DisneyPlusStreamingService(catalogSearchService);
+        MaxStreamingService maxService = new MaxStreamingService(catalogSearchService);
         StreamingSearchExecutor executor = new StreamingSearchExecutor(
                 List.of(netflixService, primeVideoService, disneyPlusService, maxService)
         );
