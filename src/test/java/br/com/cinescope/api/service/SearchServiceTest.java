@@ -282,13 +282,45 @@ class SearchServiceTest {
     }
 
     @Test
-    void shouldApplySortByNotaWithVoteFloorAndYearRangeFilters() {
-        when(tmdbClient.discoverMovies(any())).thenReturn(
-                TmdbDiscoverResponse.builder().totalResults(48).results(List.of()).build()
-        );
-        when(tmdbClient.discoverTv(any())).thenReturn(
-                TmdbDiscoverResponse.builder().totalResults(12).results(List.of()).build()
-        );
+    void shouldApplySortByNotaWithVoteFloorAndYearRangeFiltersAndDecoupledTotalTitles() {
+        when(tmdbClient.discoverMovies(any())).thenAnswer(invocation -> {
+            TmdbDiscoverQueryParams params = invocation.getArgument(0);
+            if (Integer.valueOf(150).equals(params.getVoteCountGte())) {
+                return TmdbDiscoverResponse.builder()
+                        .totalResults(36)
+                        .results(List.of(
+                                TmdbTitleItemDto.builder()
+                                        .id(501L)
+                                        .title("80s Masterpiece")
+                                        .voteAverage(8.9)
+                                        .voteCount(500)
+                                        .popularity(50.0)
+                                        .releaseDate("1985-07-03")
+                                        .build()
+                        ))
+                        .build();
+            }
+            return TmdbDiscoverResponse.builder()
+                    .totalResults(61)
+                    .results(List.of(
+                            TmdbTitleItemDto.builder()
+                                    .id(999L)
+                                    .title("Obscure 1-Vote Movie")
+                                    .voteAverage(10.0)
+                                    .voteCount(1)
+                                    .popularity(99.0)
+                                    .releaseDate("1984-01-01")
+                                    .build()
+                    ))
+                    .build();
+        });
+        when(tmdbClient.discoverTv(any())).thenAnswer(invocation -> {
+            TmdbDiscoverQueryParams params = invocation.getArgument(0);
+            if (Integer.valueOf(150).equals(params.getVoteCountGte())) {
+                return TmdbDiscoverResponse.builder().totalResults(5).results(List.of()).build();
+            }
+            return TmdbDiscoverResponse.builder().totalResults(12).results(List.of()).build();
+        });
 
         ResultsResponse response = searchService.searchStreamings(
                 SearchStreamingsRequest.of(
@@ -306,29 +338,62 @@ class SearchServiceTest {
         assertEquals(1980, response.yearFrom());
         assertEquals(1989, response.yearTo());
 
+        // totalTitles and pricePerTitle must use the unfiltered catalog count (61 + 12 = 73), not the filtered count (36 + 5 = 41)
+        ItemResponse first = response.results().get(0);
+        assertEquals(73, first.totalTitles());
+        assertEquals(new BigDecimal("0.2726"), response.results().stream()
+                .filter(item -> "Amazon Prime Video".equals(item.streaming()))
+                .findFirst()
+                .orElseThrow()
+                .pricePerTitle());
+        // Highlights and average rating must come only from the vote_count.gte=150 query
+        assertEquals(1, first.highlights().size());
+        assertEquals("80s Masterpiece", first.highlights().get(0).title());
+        assertEquals(8.9, first.averageTopTitlesRating());
+
         ArgumentCaptor<TmdbDiscoverQueryParams> movieCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
-        verify(tmdbClient, times(4)).discoverMovies(movieCaptor.capture());
-        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "vote_average.desc".equals(p.getSort_by())));
-        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> Integer.valueOf(150).equals(p.getVoteCountGte())));
+        verify(tmdbClient, times(8)).discoverMovies(movieCaptor.capture());
+        List<TmdbDiscoverQueryParams> notaMovieQueries = movieCaptor.getAllValues().stream()
+                .filter(p -> "vote_average.desc".equals(p.getSort_by()))
+                .toList();
+        List<TmdbDiscoverQueryParams> baseMovieQueries = movieCaptor.getAllValues().stream()
+                .filter(p -> "popularity.desc".equals(p.getSort_by()))
+                .toList();
+        assertEquals(4, notaMovieQueries.size());
+        assertEquals(4, baseMovieQueries.size());
+        assertTrue(notaMovieQueries.stream().allMatch(p -> Integer.valueOf(150).equals(p.getVoteCountGte())));
+        assertTrue(baseMovieQueries.stream().allMatch(p -> p.getVoteCountGte() == null));
         assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "1980-01-01".equals(p.getPrimaryReleaseDateGte())));
         assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "1989-12-31".equals(p.getPrimaryReleaseDateLte())));
 
         ArgumentCaptor<TmdbDiscoverQueryParams> tvCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
-        verify(tmdbClient, times(4)).discoverTv(tvCaptor.capture());
-        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "vote_average.desc".equals(p.getSort_by())));
-        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> Integer.valueOf(150).equals(p.getVoteCountGte())));
+        verify(tmdbClient, times(8)).discoverTv(tvCaptor.capture());
+        List<TmdbDiscoverQueryParams> notaTvQueries = tvCaptor.getAllValues().stream()
+                .filter(p -> "vote_average.desc".equals(p.getSort_by()))
+                .toList();
+        List<TmdbDiscoverQueryParams> baseTvQueries = tvCaptor.getAllValues().stream()
+                .filter(p -> "popularity.desc".equals(p.getSort_by()))
+                .toList();
+        assertEquals(4, notaTvQueries.size());
+        assertEquals(4, baseTvQueries.size());
+        assertTrue(notaTvQueries.stream().allMatch(p -> Integer.valueOf(150).equals(p.getVoteCountGte())));
+        assertTrue(baseTvQueries.stream().allMatch(p -> p.getVoteCountGte() == null));
         assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "1980-01-01".equals(p.getFirstAirDateGte())));
         assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "1989-12-31".equals(p.getFirstAirDateLte())));
     }
 
     @Test
     void shouldApplyDefault150VoteFloorForNotaWithoutYearRangeFilters() {
-        when(tmdbClient.discoverMovies(any())).thenReturn(
-                TmdbDiscoverResponse.builder().totalResults(120).results(List.of()).build()
-        );
-        when(tmdbClient.discoverTv(any())).thenReturn(
-                TmdbDiscoverResponse.builder().totalResults(30).results(List.of()).build()
-        );
+        when(tmdbClient.discoverMovies(any())).thenAnswer(invocation -> {
+            TmdbDiscoverQueryParams params = invocation.getArgument(0);
+            int total = Integer.valueOf(150).equals(params.getVoteCountGte()) ? 522 : 918;
+            return TmdbDiscoverResponse.builder().totalResults(total).results(List.of()).build();
+        });
+        when(tmdbClient.discoverTv(any())).thenAnswer(invocation -> {
+            TmdbDiscoverQueryParams params = invocation.getArgument(0);
+            int total = Integer.valueOf(150).equals(params.getVoteCountGte()) ? 40 : 100;
+            return TmdbDiscoverResponse.builder().totalResults(total).results(List.of()).build();
+        });
 
         ResultsResponse response = searchService.searchStreamings(
                 SearchStreamingsRequest.of(
@@ -345,24 +410,33 @@ class SearchServiceTest {
         assertEquals("NOTA", response.sortBy());
         assertNull(response.yearFrom());
         assertNull(response.yearTo());
+        assertTrue(response.results().stream().allMatch(item -> item.totalTitles() == 1018));
 
         ArgumentCaptor<TmdbDiscoverQueryParams> movieCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
-        verify(tmdbClient, times(4)).discoverMovies(movieCaptor.capture());
-        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "vote_average.desc".equals(p.getSort_by())));
-        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> Integer.valueOf(150).equals(p.getVoteCountGte())));
+        verify(tmdbClient, times(8)).discoverMovies(movieCaptor.capture());
+        assertEquals(4, movieCaptor.getAllValues().stream()
+                .filter(p -> "vote_average.desc".equals(p.getSort_by()) && Integer.valueOf(150).equals(p.getVoteCountGte()))
+                .count());
+        assertEquals(4, movieCaptor.getAllValues().stream()
+                .filter(p -> "popularity.desc".equals(p.getSort_by()) && p.getVoteCountGte() == null)
+                .count());
         assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> p.getPrimaryReleaseDateGte() == null));
         assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> p.getPrimaryReleaseDateLte() == null));
 
         ArgumentCaptor<TmdbDiscoverQueryParams> tvCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
-        verify(tmdbClient, times(4)).discoverTv(tvCaptor.capture());
-        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "vote_average.desc".equals(p.getSort_by())));
-        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> Integer.valueOf(150).equals(p.getVoteCountGte())));
+        verify(tmdbClient, times(8)).discoverTv(tvCaptor.capture());
+        assertEquals(4, tvCaptor.getAllValues().stream()
+                .filter(p -> "vote_average.desc".equals(p.getSort_by()) && Integer.valueOf(150).equals(p.getVoteCountGte()))
+                .count());
+        assertEquals(4, tvCaptor.getAllValues().stream()
+                .filter(p -> "popularity.desc".equals(p.getSort_by()) && p.getVoteCountGte() == null)
+                .count());
         assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> p.getFirstAirDateGte() == null));
         assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> p.getFirstAirDateLte() == null));
     }
 
     @Test
-    void shouldApplyRecentesSortAndSortMergedHighlightsByReleaseDateAndPopulateTvUrl() {
+    void shouldApplyRecentesWithoutVoteFloorAndExcludeZeroVoteTitlesFromAverageRating() {
         when(tmdbClient.discoverMovies(any())).thenReturn(
                 TmdbDiscoverResponse.builder()
                         .totalResults(10)
@@ -374,6 +448,14 @@ class SearchServiceTest {
                                         .voteCount(50)
                                         .popularity(80.0)
                                         .releaseDate("2024-03-01")
+                                        .build(),
+                                TmdbTitleItemDto.builder()
+                                        .id(101L)
+                                        .title("Brand New Unrated Movie")
+                                        .voteAverage(0.0)
+                                        .voteCount(0)
+                                        .popularity(10.0)
+                                        .releaseDate("2026-01-10")
                                         .build()
                         ))
                         .build()
@@ -411,22 +493,26 @@ class SearchServiceTest {
         assertNull(response.yearTo());
 
         ItemResponse firstStreaming = response.results().get(0);
-        assertEquals("Series 2025", firstStreaming.highlights().get(0).title());
-        assertEquals("https://www.themoviedb.org/tv/200", firstStreaming.highlights().get(0).tmdbUrl());
-        assertEquals("Movie 2024", firstStreaming.highlights().get(1).title());
-        assertEquals("https://www.themoviedb.org/movie/100", firstStreaming.highlights().get(1).tmdbUrl());
+        assertEquals(20, firstStreaming.totalTitles());
+        assertEquals("Brand New Unrated Movie", firstStreaming.highlights().get(0).title());
+        assertEquals("Series 2025", firstStreaming.highlights().get(1).title());
+        assertEquals("https://www.themoviedb.org/tv/200", firstStreaming.highlights().get(1).tmdbUrl());
+        assertEquals("Movie 2024", firstStreaming.highlights().get(2).title());
+        assertEquals("https://www.themoviedb.org/movie/100", firstStreaming.highlights().get(2).tmdbUrl());
+        // (7.0 + 8.1) / 2 = 7.55 -> Brand New Unrated Movie (0.0 / 0 votes) must NOT lower the average
+        assertEquals(7.55, firstStreaming.averageTopTitlesRating());
 
         ArgumentCaptor<TmdbDiscoverQueryParams> movieCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
         verify(tmdbClient, times(4)).discoverMovies(movieCaptor.capture());
         assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "primary_release_date.desc".equals(p.getSort_by())));
-        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> Integer.valueOf(10).equals(p.getVoteCountGte())));
+        assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> p.getVoteCountGte() == null));
         assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> "2020-01-01".equals(p.getPrimaryReleaseDateGte())));
         assertTrue(movieCaptor.getAllValues().stream().allMatch(p -> p.getPrimaryReleaseDateLte() == null));
 
         ArgumentCaptor<TmdbDiscoverQueryParams> tvCaptor = ArgumentCaptor.forClass(TmdbDiscoverQueryParams.class);
         verify(tmdbClient, times(4)).discoverTv(tvCaptor.capture());
         assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "first_air_date.desc".equals(p.getSort_by())));
-        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> Integer.valueOf(10).equals(p.getVoteCountGte())));
+        assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> p.getVoteCountGte() == null));
         assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> "2020-01-01".equals(p.getFirstAirDateGte())));
         assertTrue(tvCaptor.getAllValues().stream().allMatch(p -> p.getFirstAirDateLte() == null));
     }

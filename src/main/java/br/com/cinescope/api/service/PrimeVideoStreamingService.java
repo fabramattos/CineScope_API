@@ -2,6 +2,7 @@ package br.com.cinescope.api.service;
 
 import br.com.cinescope.api.client.api.TmdbClient;
 import br.com.cinescope.api.entity.StreamingPlatform;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -22,6 +23,11 @@ public class PrimeVideoStreamingService extends AbstractTmdbStreamingService {
 
     public PrimeVideoStreamingService(TmdbClient tmdbClient) {
         super(tmdbClient);
+    }
+
+    @Autowired
+    public PrimeVideoStreamingService(TmdbClient tmdbClient, StreamingCatalogCountService catalogCountService) {
+        super(tmdbClient, catalogCountService);
     }
 
     @Override

@@ -3,6 +3,7 @@ package br.com.cinescope.api.dto.request;
 import br.com.cinescope.api.entity.CategoryOperator;
 import br.com.cinescope.api.entity.MediaType;
 import br.com.cinescope.api.entity.SortOption;
+import br.com.cinescope.api.entity.StreamingPlatform;
 import br.com.cinescope.api.entity.VideoCategory;
 import lombok.Getter;
 import lombok.ToString;
@@ -61,24 +62,39 @@ public class SearchRequestParams {
     }
 
     public String buildCacheKey() {
-        String sortedCategories = categories.stream()
-                .map(Enum::name)
-                .distinct()
-                .sorted(Comparator.naturalOrder())
-                .collect(Collectors.joining("_"));
-
-        String fromPart = yearFrom != null ? String.valueOf(yearFrom) : "ALL";
-        String toPart = yearTo != null ? String.valueOf(yearTo) : "ALL";
-
         return "%s:%s:%s:%s:%s:%s:%s".formatted(
                 region.getValue(),
                 mediaType.name(),
                 operator.name(),
                 sortBy.name(),
-                fromPart,
-                toPart,
-                sortedCategories
+                formatYearPart(yearFrom),
+                formatYearPart(yearTo),
+                formatSortedCategories()
         );
+    }
+
+    public String buildCatalogCountCacheKey(StreamingPlatform platform) {
+        return "%s:%s:%s:%s:%s:%s:%s".formatted(
+                platform.getCode(),
+                region.getValue(),
+                mediaType.name(),
+                operator.name(),
+                formatYearPart(yearFrom),
+                formatYearPart(yearTo),
+                formatSortedCategories()
+        );
+    }
+
+    private String formatSortedCategories() {
+        return categories.stream()
+                .map(Enum::name)
+                .distinct()
+                .sorted(Comparator.naturalOrder())
+                .collect(Collectors.joining("_"));
+    }
+
+    private String formatYearPart(Integer year) {
+        return year != null ? String.valueOf(year) : "ALL";
     }
 
     private static int generateId() {

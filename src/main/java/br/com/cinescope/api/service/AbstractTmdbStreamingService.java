@@ -14,7 +14,6 @@ import br.com.cinescope.api.entity.SortOption;
 import br.com.cinescope.api.entity.StreamingPlatform;
 import br.com.cinescope.api.entity.VideoCategory;
 import br.com.cinescope.api.infra.log.Logs;
-import lombok.RequiredArgsConstructor;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -22,10 +21,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-@RequiredArgsConstructor
 public abstract class AbstractTmdbStreamingService implements VideoStreamingCommand {
 
     private static final String TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p/w500";
@@ -33,6 +35,16 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
     private static final int MAX_HIGHLIGHTS = 5;
 
     private final TmdbClient tmdbClient;
+    private final StreamingCatalogCountService catalogCountService;
+
+    protected AbstractTmdbStreamingService(TmdbClient tmdbClient) {
+        this(tmdbClient, new StreamingCatalogCountService(null));
+    }
+
+    protected AbstractTmdbStreamingService(TmdbClient tmdbClient, StreamingCatalogCountService catalogCountService) {
+        this.tmdbClient = tmdbClient;
+        this.catalogCountService = catalogCountService;
+    }
 
     @Override
     public ItemResponse searchByCategories(SearchRequestParams requestParams) {
@@ -45,31 +57,60 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
 
         try {
             String language = resolveLanguage(requestParams.getRegion());
-            int totalTitles = 0;
-            List<TitleHighlightResponse> accumulatedHighlights = new ArrayList<>();
+            boolean decoupleBaseCount = requestParams.getSortBy().getMinVoteCount() != null;
 
-            if (shouldQueryMovies(requestParams.getMediaType())) {
-                String movieGenres = buildMovieGenres(requestParams.getCategories(), requestParams.getOperator());
-                if (!movieGenres.isBlank()) {
-                    TmdbDiscoverResponse moviesResponse = tmdbClient.discoverMovies(
-                            buildMovieQuery(platform, requestParams, movieGenres, language)
-                    );
-                    if (moviesResponse != null) {
-                        totalTitles += safeInt(moviesResponse.getTotalResults());
-                        accumulatedHighlights.addAll(mapHighlights(moviesResponse.getResults(), MediaType.MOVIE.name()));
-                    }
-                }
-            }
+            int totalTitles;
+            List<TitleHighlightResponse> accumulatedHighlights;
 
-            if (shouldQuerySeries(requestParams.getMediaType())) {
-                String tvGenres = buildTvGenres(requestParams.getCategories(), requestParams.getOperator());
-                if (!tvGenres.isBlank()) {
-                    TmdbDiscoverResponse tvResponse = tmdbClient.discoverTv(
-                            buildTvQuery(platform, requestParams, tvGenres, language)
+            if (!decoupleBaseCount) {
+                CatalogQueryResult queryResult = fetchCatalog(
+                        platform,
+                        requestParams,
+                        language,
+                        requestParams.getSortBy(),
+                        requestParams.getSortBy().getMinVoteCount()
+                );
+                totalTitles = queryResult.totalTitles();
+                accumulatedHighlights = queryResult.highlights();
+                catalogCountService.cacheTotalCount(platform, requestParams, totalTitles);
+            } else {
+                Optional<Integer> cachedTotal = catalogCountService.findCachedTotalCount(platform, requestParams);
+                if (cachedTotal.isPresent()) {
+                    CatalogQueryResult highlightsResult = fetchCatalog(
+                            platform,
+                            requestParams,
+                            language,
+                            requestParams.getSortBy(),
+                            requestParams.getSortBy().getMinVoteCount()
                     );
-                    if (tvResponse != null) {
-                        totalTitles += safeInt(tvResponse.getTotalResults());
-                        accumulatedHighlights.addAll(mapHighlights(tvResponse.getResults(), MediaType.SERIES.name()));
+                    totalTitles = cachedTotal.get();
+                    accumulatedHighlights = highlightsResult.highlights();
+                } else {
+                    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                        CompletableFuture<CatalogQueryResult> highlightsFuture = CompletableFuture.supplyAsync(
+                                () -> fetchCatalog(
+                                        platform,
+                                        requestParams,
+                                        language,
+                                        requestParams.getSortBy(),
+                                        requestParams.getSortBy().getMinVoteCount()
+                                ),
+                                executor
+                        );
+                        CompletableFuture<Integer> baseCountFuture = CompletableFuture.supplyAsync(
+                                () -> fetchCatalog(
+                                        platform,
+                                        requestParams,
+                                        language,
+                                        SortOption.POPULARIDADE,
+                                        null
+                                ).totalTitles(),
+                                executor
+                        );
+
+                        accumulatedHighlights = highlightsFuture.join().highlights();
+                        totalTitles = baseCountFuture.join();
+                        catalogCountService.cacheTotalCount(platform, requestParams, totalTitles);
                     }
                 }
             }
@@ -101,30 +142,82 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
                     .build();
 
         } catch (Exception ex) {
-            Logs.error(platform.getName(), requestParams.getId(), "Failed to query catalog on TMDB", ex);
+            Throwable root = unwrapCompletionException(ex);
+            Logs.error(platform.getName(), requestParams.getId(), "Failed to query catalog on TMDB", root);
             return ItemResponse.builder()
                     .streaming(platform.getName())
                     .monetizationModel(platform.getMonetizationModel())
                     .queriedCategories(categoryNames)
                     .referenceMonthlyPrice(platform.getReferenceMonthlyPrice())
-                    .error(ex.getMessage())
+                    .error(root.getMessage())
                     .build();
         }
+    }
+
+    private CatalogQueryResult fetchCatalog(
+            StreamingPlatform platform,
+            SearchRequestParams requestParams,
+            String language,
+            SortOption sortOption,
+            Integer minVoteCount
+    ) {
+        int totalTitles = 0;
+        List<TitleHighlightResponse> accumulatedHighlights = new ArrayList<>();
+
+        if (shouldQueryMovies(requestParams.getMediaType())) {
+            String movieGenres = buildMovieGenres(requestParams.getCategories(), requestParams.getOperator());
+            if (!movieGenres.isBlank()) {
+                TmdbDiscoverResponse moviesResponse = tmdbClient.discoverMovies(
+                        buildMovieQuery(platform, requestParams, movieGenres, language, sortOption, minVoteCount)
+                );
+                if (moviesResponse != null) {
+                    totalTitles += safeInt(moviesResponse.getTotalResults());
+                    accumulatedHighlights.addAll(mapHighlights(moviesResponse.getResults(), MediaType.MOVIE.name()));
+                }
+            }
+        }
+
+        if (shouldQuerySeries(requestParams.getMediaType())) {
+            String tvGenres = buildTvGenres(requestParams.getCategories(), requestParams.getOperator());
+            if (!tvGenres.isBlank()) {
+                TmdbDiscoverResponse tvResponse = tmdbClient.discoverTv(
+                        buildTvQuery(platform, requestParams, tvGenres, language, sortOption, minVoteCount)
+                );
+                if (tvResponse != null) {
+                    totalTitles += safeInt(tvResponse.getTotalResults());
+                    accumulatedHighlights.addAll(mapHighlights(tvResponse.getResults(), MediaType.SERIES.name()));
+                }
+            }
+        }
+
+        return new CatalogQueryResult(totalTitles, accumulatedHighlights);
+    }
+
+    private Throwable unwrapCompletionException(Throwable throwable) {
+        if (throwable instanceof CompletionException && throwable.getCause() != null) {
+            return throwable.getCause();
+        }
+        return throwable;
+    }
+
+    private record CatalogQueryResult(int totalTitles, List<TitleHighlightResponse> highlights) {
     }
 
     private TmdbDiscoverQueryParams buildMovieQuery(
             StreamingPlatform platform,
             SearchRequestParams requestParams,
             String genreIds,
-            String language
+            String language,
+            SortOption sortOption,
+            Integer minVoteCount
     ) {
         return TmdbDiscoverQueryParams.builder()
                 .watch_region(requestParams.getRegion().getValue())
                 .with_watch_providers(platform.getTmdbProviderIds())
                 .with_watch_monetization_types(platform.getMonetizationModel())
                 .with_genres(genreIds)
-                .sort_by(requestParams.getSortBy().getMovieSortBy())
-                .voteCountGte(requestParams.getSortBy().getMinVoteCount())
+                .sort_by(sortOption.getMovieSortBy())
+                .voteCountGte(minVoteCount)
                 .primaryReleaseDateGte(formatStartDate(requestParams.getYearFrom()))
                 .primaryReleaseDateLte(formatEndDate(requestParams.getYearTo()))
                 .language(language)
@@ -137,15 +230,17 @@ public abstract class AbstractTmdbStreamingService implements VideoStreamingComm
             StreamingPlatform platform,
             SearchRequestParams requestParams,
             String genreIds,
-            String language
+            String language,
+            SortOption sortOption,
+            Integer minVoteCount
     ) {
         return TmdbDiscoverQueryParams.builder()
                 .watch_region(requestParams.getRegion().getValue())
                 .with_watch_providers(platform.getTmdbProviderIds())
                 .with_watch_monetization_types(platform.getMonetizationModel())
                 .with_genres(genreIds)
-                .sort_by(requestParams.getSortBy().getTvSortBy())
-                .voteCountGte(requestParams.getSortBy().getMinVoteCount())
+                .sort_by(sortOption.getTvSortBy())
+                .voteCountGte(minVoteCount)
                 .firstAirDateGte(formatStartDate(requestParams.getYearFrom()))
                 .firstAirDateLte(formatEndDate(requestParams.getYearTo()))
                 .language(language)
