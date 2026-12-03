@@ -35,6 +35,7 @@ public class StreamingSearchExecutor {
                 .sorted(Comparator
                         .comparing((ItemResponse item) -> item.error() != null)
                         .thenComparing(ItemResponse::totalTitles, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(ItemResponse::referenceMonthlyPrice, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(ItemResponse::averageTopTitlesRating, Comparator.nullsLast(Comparator.reverseOrder()))
                 )
                 .toList();

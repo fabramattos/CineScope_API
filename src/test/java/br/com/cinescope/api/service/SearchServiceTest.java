@@ -565,4 +565,38 @@ class SearchServiceTest {
         assertEquals("Netflix", last.streaming());
         assertEquals("Simulated timeout", last.error());
     }
+
+    @Test
+    void shouldBreakTotalTitlesTieUsingLowestMonthlyPriceAndRoundHighlightRatingsToTwoDecimals() {
+        when(tmdbClient.discoverMovies(any())).thenAnswer(invocation -> {
+            TmdbDiscoverQueryParams params = invocation.getArgument(0);
+            double rawVoteAverage = "8|1796".equals(params.getWith_watch_providers()) ? 8.956 : 7.124;
+            return TmdbDiscoverResponse.builder()
+                    .totalResults(100)
+                    .results(List.of(
+                            TmdbTitleItemDto.builder()
+                                    .id(10L)
+                                    .title("Sample Movie")
+                                    .voteAverage(rawVoteAverage)
+                                    .voteCount(300)
+                                    .popularity(70.0)
+                                    .build()
+                    ))
+                    .build();
+        });
+
+        ResultsResponse response = searchService.searchStreamings(
+                SearchStreamingsRequest.of(List.of(VideoCategory.HORROR), SearchRegion.BR, MediaType.MOVIE).toParams()
+        );
+
+        // All tied at 100 titles -> ranked strictly by lowest monthly price:
+        // Prime Video (19.90) < HBO Max (44.90) < Disney+ (49.90) < Netflix (51.90)
+        assertEquals("Amazon Prime Video", response.bestStreaming());
+        assertEquals(
+                List.of("Amazon Prime Video", "HBO Max", "Disney+", "Netflix"),
+                response.results().stream().map(ItemResponse::streaming).toList()
+        );
+        assertEquals(7.12, response.results().get(0).highlights().get(0).averageRating());
+        assertEquals(8.96, response.results().get(3).highlights().get(0).averageRating());
+    }
 }

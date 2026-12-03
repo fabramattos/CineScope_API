@@ -333,7 +333,7 @@ public class TmdbCatalogSearchService {
                             .tmdbUrl(tmdbUrl)
                             .title(title)
                             .type(type)
-                            .averageRating(item.getVoteAverage())
+                        .averageRating(roundToTwoDecimals(item.getVoteAverage()))
                             .totalVotes(item.getVoteCount())
                             .popularity(item.getPopularity())
                             .releaseDate(releaseDate)
@@ -356,15 +356,14 @@ public class TmdbCatalogSearchService {
                 .thenComparing(TitleHighlightResponse::totalVotes, Comparator.nullsLast(Comparator.reverseOrder()));
 
         return titles.stream()
-                .filter(title -> title.totalVotes() != null && title.totalVotes() >= preferredMinVotes)
-                .filter(title -> title.averageRating() != null && title.averageRating() > 0.0)
-                .sorted(ratingComparator)
-                .findFirst()
-                .orElseGet(() -> titles.stream()
-                        .filter(title -> title.totalVotes() != null && title.totalVotes() > 0)
-                        .filter(title -> title.averageRating() != null && title.averageRating() > 0.0)
-                        .sorted(ratingComparator)
-                        .findFirst()
+            .filter(title -> title.totalVotes() != null && title.totalVotes() >= preferredMinVotes
+                && title.averageRating() != null && title.averageRating() > 0.0)
+            .min(ratingComparator)
+            .orElseGet(() ->
+                titles.stream()
+                    .filter(title -> title.totalVotes() != null && title.totalVotes() > 0
+                        && title.averageRating() != null && title.averageRating() > 0.0)
+                    .min(ratingComparator)
                         .orElse(null));
     }
 
@@ -384,7 +383,14 @@ public class TmdbCatalogSearchService {
                 .average()
                 .orElse(0.0);
 
-        return BigDecimal.valueOf(average)
+        return roundToTwoDecimals(average);
+    }
+
+    private Double roundToTwoDecimals(Double value) {
+        if (value == null) {
+            return null;
+        }
+        return BigDecimal.valueOf(value)
                 .setScale(2, RoundingMode.HALF_UP)
                 .doubleValue();
     }
