@@ -75,3 +75,10 @@ management:
       enabled: true
     env:
       enabled: true
+
+cinescope:
+  sync:
+    scheduler-enabled: ${SYNC_SCHEDULER_ENABLED:false}
+    cron: ${SYNC_CRON:0 0 3 * * *}
+    request-delay-ms: ${SYNC_REQUEST_DELAY_MS:80}
+    admin-token: ${SYNC_ADMIN_TOKEN:}

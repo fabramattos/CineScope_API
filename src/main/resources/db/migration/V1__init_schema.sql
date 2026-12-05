@@ -12,7 +12,7 @@ CREATE TABLE streaming_platforms (
     tmdb_provider_ids  VARCHAR(64)  NOT NULL,
     monetization_model VARCHAR(24)  NOT NULL CHECK (monetization_model IN ('flatrate', 'free', 'ads')),
     active             BOOLEAN      NOT NULL DEFAULT TRUE,
-    created_at         TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+    created_at         TIMESTAMP WITH TIME ZONE  NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE categories (
@@ -36,7 +36,7 @@ CREATE TABLE movies (
     tmdb_rating    NUMERIC(4,2)     NULL,
     tmdb_votes     INTEGER          NOT NULL DEFAULT 0,
     popularity     DOUBLE PRECISION NOT NULL DEFAULT 0,
-    updated_at     TIMESTAMPTZ      NOT NULL DEFAULT NOW()
+    updated_at     TIMESTAMP WITH TIME ZONE      NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE series (
@@ -50,7 +50,7 @@ CREATE TABLE series (
     tmdb_rating    NUMERIC(4,2)     NULL,
     tmdb_votes     INTEGER          NOT NULL DEFAULT 0,
     popularity     DOUBLE PRECISION NOT NULL DEFAULT 0,
-    updated_at     TIMESTAMPTZ      NOT NULL DEFAULT NOW()
+    updated_at     TIMESTAMP WITH TIME ZONE      NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE movie_categories (
@@ -69,7 +69,7 @@ CREATE TABLE streaming_movies (
     platform_id    SMALLINT    NOT NULL REFERENCES streaming_platforms(id),
     region         CHAR(2)     NOT NULL CHECK (region IN ('BR', 'US')),
     movie_id       BIGINT      NOT NULL REFERENCES movies(tmdb_id) ON DELETE CASCADE,
-    last_synced_at TIMESTAMPTZ NOT NULL,
+    last_synced_at TIMESTAMP WITH TIME ZONE NOT NULL,
     PRIMARY KEY (platform_id, region, movie_id)
 );
 
@@ -77,7 +77,7 @@ CREATE TABLE streaming_series (
     platform_id    SMALLINT    NOT NULL REFERENCES streaming_platforms(id),
     region         CHAR(2)     NOT NULL CHECK (region IN ('BR', 'US')),
     series_id      BIGINT      NOT NULL REFERENCES series(tmdb_id) ON DELETE CASCADE,
-    last_synced_at TIMESTAMPTZ NOT NULL,
+    last_synced_at TIMESTAMP WITH TIME ZONE NOT NULL,
     PRIMARY KEY (platform_id, region, series_id)
 );
 
@@ -90,8 +90,8 @@ CREATE TABLE catalog_sync_runs (
     pages_fetched   INTEGER     NOT NULL DEFAULT 0,
     titles_upserted INTEGER     NOT NULL DEFAULT 0,
     titles_removed  INTEGER     NOT NULL DEFAULT 0,
-    started_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    finished_at     TIMESTAMPTZ NULL,
+    started_at      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    finished_at     TIMESTAMP WITH TIME ZONE NULL,
     error_message   TEXT        NULL
 );
 

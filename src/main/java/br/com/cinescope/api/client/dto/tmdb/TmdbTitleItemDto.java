@@ -25,6 +25,12 @@ public class TmdbTitleItemDto {
 
     private String name;
 
+    @JsonProperty("original_title")
+    private String originalTitle;
+
+    @JsonProperty("original_name")
+    private String originalName;
+
     private String overview;
 
     @JsonProperty("poster_path")
