@@ -223,4 +223,18 @@ class CatalogSyncServiceTest {
         assertNotNull(run.getFinishedAt());
         verify(jdbcWriter, never()).deleteStaleStreamingMovies(anyShort(), any(), any());
     }
+
+    @Test
+    void shouldNormalizeAndFilterPlatformCodesWhenSyncPlatformsIsCalled() {
+        when(platformRepository.findAllByActiveTrueAndCodeInOrderByIdAsc(List.of("TELECINE", "GLOBOPLAY")))
+                .thenReturn(List.of());
+        when(categoryRepository.findAll()).thenReturn(categories);
+
+        CatalogSyncService.SyncSummary summary = syncService.syncPlatforms(List.of(" telecine ", "GLOBOPLAY", "TELECINE"));
+
+        assertEquals(0, summary.succeededRuns());
+        assertEquals(0, summary.failedRuns());
+        verify(platformRepository).findAllByActiveTrueAndCodeInOrderByIdAsc(List.of("TELECINE", "GLOBOPLAY"));
+        verify(platformRepository, never()).findAllByActiveTrueOrderByIdAsc();
+    }
 }

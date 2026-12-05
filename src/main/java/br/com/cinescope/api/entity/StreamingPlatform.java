@@ -22,6 +22,10 @@ public class StreamingPlatform {
     private String name;
     private String tmdbProviderIds;
     private String monetizationModel;
+    @Builder.Default
+    private AccessType accessType = AccessType.STANDALONE;
+    private String parentPlatformCode;
+    private String alternativeBasePlatforms;
     private BigDecimal referenceMonthlyPrice;
     private LocalDate lastPriceUpdate;
 }

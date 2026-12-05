@@ -4,12 +4,14 @@ import br.com.cinescope.api.persistence.entity.CatalogSyncRunEntity;
 import br.com.cinescope.api.persistence.repository.CatalogSyncRunRepository;
 import io.swagger.v3.oas.annotations.Hidden;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
@@ -24,20 +26,26 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class CatalogSyncController {
 
+    private static final int DEFAULT_STATUS_LIMIT = 60;
+    private static final int MAX_STATUS_LIMIT = 200;
+
     private final CatalogSyncService catalogSyncService;
     private final CatalogSyncRunRepository syncRunRepository;
     private final CatalogSyncProperties properties;
 
     @PostMapping
     public ResponseEntity<Map<String, Object>> triggerSync(
-            @RequestHeader(value = "X-Sync-Token", required = false) String token
+            @RequestHeader(value = "X-Sync-Token", required = false) String token,
+            @RequestParam(value = "platforms", required = false) List<String> platforms
     ) {
         if (!isAuthorized(token)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Invalid or missing sync admin token"));
         }
 
-        boolean started = catalogSyncService.triggerAsyncSync();
+        boolean started = (platforms == null || platforms.isEmpty())
+                ? catalogSyncService.triggerAsyncSync()
+                : catalogSyncService.triggerAsyncSync(platforms);
         if (!started) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("message", "Catalog sync is already running"));
@@ -49,14 +57,17 @@ public class CatalogSyncController {
 
     @GetMapping("/status")
     public ResponseEntity<Object> getSyncStatus(
-            @RequestHeader(value = "X-Sync-Token", required = false) String token
+            @RequestHeader(value = "X-Sync-Token", required = false) String token,
+            @RequestParam(value = "limit", defaultValue = "" + DEFAULT_STATUS_LIMIT) int limit
     ) {
         if (!isAuthorized(token)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Invalid or missing sync admin token"));
         }
 
-        List<SyncRunView> recentRuns = syncRunRepository.findTop20RecentWithPlatform().stream()
+        int boundedLimit = Math.max(1, Math.min(MAX_STATUS_LIMIT, limit));
+        List<SyncRunView> recentRuns = syncRunRepository.findRecentWithPlatform(PageRequest.of(0, boundedLimit))
+                .stream()
                 .map(run -> new SyncRunView(
                         run.getId(),
                         run.getPlatform().getCode(),

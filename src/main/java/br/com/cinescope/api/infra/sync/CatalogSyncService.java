@@ -57,12 +57,17 @@ public class CatalogSyncService {
     }
 
     public boolean triggerAsyncSync() {
+        return triggerAsyncSync(null);
+    }
+
+    public boolean triggerAsyncSync(List<String> platformCodes) {
         if (!syncInProgress.compareAndSet(false, true)) {
             return false;
         }
+        List<String> normalizedCodes = normalizePlatformCodes(platformCodes);
         Thread.startVirtualThread(() -> {
             try {
-                executeSyncAll();
+                executeSyncAll(normalizedCodes);
             } finally {
                 syncInProgress.set(false);
             }
@@ -71,18 +76,24 @@ public class CatalogSyncService {
     }
 
     public SyncSummary syncAll() {
+        return syncPlatforms(null);
+    }
+
+    public SyncSummary syncPlatforms(List<String> platformCodes) {
         if (!syncInProgress.compareAndSet(false, true)) {
             throw new IllegalStateException("Catalog sync is already running");
         }
         try {
-            return executeSyncAll();
+            return executeSyncAll(normalizePlatformCodes(platformCodes));
         } finally {
             syncInProgress.set(false);
         }
     }
 
-    private SyncSummary executeSyncAll() {
-        List<StreamingPlatformEntity> platforms = platformRepository.findAllByActiveTrueOrderByIdAsc();
+    private SyncSummary executeSyncAll(List<String> platformCodes) {
+        List<StreamingPlatformEntity> platforms = (platformCodes == null || platformCodes.isEmpty())
+                ? platformRepository.findAllByActiveTrueOrderByIdAsc()
+                : platformRepository.findAllByActiveTrueAndCodeInOrderByIdAsc(platformCodes);
         List<CategoryEntity> categories = categoryRepository.findAll();
 
         Map<Integer, List<Short>> movieGenreMap = buildGenreMap(categories, true);
@@ -116,6 +127,17 @@ public class CatalogSyncService {
         SyncSummary summary = new SyncSummary(succeededRuns, failedRuns, totalTitlesUpserted, totalTitlesRemoved);
         log.info("Catalog sync finished: {}", summary);
         return summary;
+    }
+
+    private List<String> normalizePlatformCodes(List<String> platformCodes) {
+        if (platformCodes == null || platformCodes.isEmpty()) {
+            return List.of();
+        }
+        return platformCodes.stream()
+                .filter(code -> code != null && !code.isBlank())
+                .map(code -> code.trim().toUpperCase())
+                .distinct()
+                .toList();
     }
 
     CatalogSyncRunEntity syncCatalog(
